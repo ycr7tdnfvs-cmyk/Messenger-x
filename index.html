@@ -62,7 +62,6 @@
 </head>
 <body>
 
-<!-- ВХОД -->
 <div id="authScreen" class="screen active">
   <h2>Messenger X</h2>
   <div class="card">
@@ -75,7 +74,6 @@
   </div>
 </div>
 
-<!-- СПИСОК ЧАТОВ -->
 <div id="appScreen" class="screen">
   <div class="top">
     <div class="title">Messenger X</div>
@@ -97,7 +95,6 @@
   </div>
 </div>
 
-<!-- ПРОФИЛЬ -->
 <div id="profileScreen" class="screen">
   <div class="top">
     <button id="backFromProfile" class="small">← Назад</button>
@@ -114,7 +111,6 @@
   </div>
 </div>
 
-<!-- ПОИСК -->
 <div id="searchScreen" class="screen">
   <div class="top">
     <button id="backFromSearch" class="small">← Назад</button>
@@ -127,7 +123,6 @@
   </div>
 </div>
 
-<!-- СОЗДАНИЕ ПУБЛИЧНОГО ЧАТА -->
 <div id="createPublicScreen" class="screen">
   <div class="top">
     <button id="backFromCreate" class="small">← Назад</button>
@@ -142,7 +137,6 @@
   </div>
 </div>
 
-<!-- СПИСОК ПУБЛИЧНЫХ -->
 <div id="publicListScreen" class="screen">
   <div class="top">
     <button id="backFromPublicList" class="small">← Назад</button>
@@ -155,7 +149,6 @@
   </div>
 </div>
 
-<!-- АДМИН-ПАНЕЛЬ -->
 <div id="adminScreen" class="screen">
   <div class="top">
     <button id="backFromAdmin" class="small">← Назад</button>
@@ -172,7 +165,22 @@
   </div>
 </div>
 
-<!-- ЧАТ -->
+<div id="editUserScreen" class="screen">
+  <div class="top">
+    <button id="backFromEditUser" class="small">← Назад</button>
+    <div class="title" style="font-size:16px;text-align:center;flex:1">Редактировать пользователя</div>
+    <div style="width:70px"></div>
+  </div>
+  <div class="content">
+    <div class="profile-avatar" id="editUserAvatar">?</div>
+    <input type="file" id="editUserAvatarInput" accept="image/*" class="hidden-input">
+    <button id="editUserAvatarBtn" class="small" style="width:100%;margin-bottom:12px">Сменить аватарку</button>
+    <input id="editUserNick" placeholder="Ник">
+    <button id="saveEditUserBtn">Сохранить</button>
+    <div id="editUserStatus" class="hint"></div>
+  </div>
+</div>
+
 <div id="chatScreen" class="screen">
   <div class="top">
     <button id="back" class="small">← Назад</button>
@@ -196,10 +204,11 @@ const supabase = createClient('https://tktunumocqkfjygxtjzc.supabase.co','sb_pub
 const $ = id => document.getElementById(id);
 const authScreen=$('authScreen'), appScreen=$('appScreen'), searchScreen=$('searchScreen');
 const createPublicScreen=$('createPublicScreen'), publicListScreen=$('publicListScreen');
-const chatScreen=$('chatScreen'), adminScreen=$('adminScreen'), profileScreen=$('profileScreen');
+const chatScreen=$('chatScreen'), adminScreen=$('adminScreen'), profileScreen=$('profileScreen'), editUserScreen=$('editUserScreen');
 
 let currentUser=null,currentProfile=null,currentConvId=null,currentChannel=null;
 let mediaRecorder=null,recordedChunks=[],isRecording=false;
+let editingUserId=null, editingAvatarUrl=null;
 
 function show(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));s.classList.add('active');}
 
@@ -220,7 +229,6 @@ function renderProfileScreen(){
   $('profileNick').value=(currentProfile&&(currentProfile.display_name||currentProfile.username))||'';
 }
 
-// ==== ВХОД / РЕГИСТРАЦИЯ ====
 $('signup').onclick=async()=>{
   const nick=$('nick').value.trim();
   if(!nick){$('status').textContent='Введите ник';return;}
@@ -257,7 +265,7 @@ async function checkAdmin(){
   else {$('adminBtn').style.display='none';}
 }
 
-// ==== ПРОФИЛЬ ====
+// ==== ПРОФИЛЬ (себе) ====
 $('profileBtn').onclick=()=>{renderProfileScreen();$('profileStatus').textContent='';show(profileScreen);};
 $('backFromProfile').onclick=()=>show(appScreen);
 
@@ -423,9 +431,57 @@ $('adminBtn').onclick=()=>{show(adminScreen);$('adminUsers').innerHTML='';$('adm
 $('backFromAdmin').onclick=()=>show(appScreen);
 
 $('loadUsersAdmin').onclick=async()=>{
-  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username,created_at').limit(200);
+  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username,created_at,avatar_url').limit(200);
   if(error){$('adminUsers').innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
-  $('adminUsers').innerHTML=(data||[]).map(u=>`<div class="admin-row"><b>${u.display_name||u.username||'Без ника'}</b><br><span style="color:#8b949e;font-size:13px">${u.email||''}</span></div>`).join('')||'<p class="hint">Нет пользователей</p>';
+  $('adminUsers').innerHTML=(data||[]).map(u=>{
+    const avatarHtml=u.avatar_url?`<img src="${u.avatar_url}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;margin-right:8px;vertical-align:middle">`:'';
+    return `<div class="admin-row" style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center">${avatarHtml}<div><b>${u.display_name||u.username||'Без ника'}</b><br><span style="color:#8b949e;font-size:12px">${u.email||''}</span></div></div>
+      <button class="small" onclick="editUser('${u.id}','${(u.display_name||u.username||'').replace(/'/g,"\\'")}','${u.avatar_url||''}')">✏️</button>
+    </div>`;
+  }).join('')||'<p class="hint">Нет пользователей</p>';
+};
+
+window.editUser=(id,nick,avatarUrl)=>{
+  editingUserId=id;
+  editingAvatarUrl=avatarUrl||'';
+  $('editUserNick').value=nick||'';
+  const av=$('editUserAvatar');
+  if(avatarUrl){av.innerHTML=`<img src="${avatarUrl}" alt="Аватар">`;}
+  else{av.textContent=(nick||'?')[0].toUpperCase();}
+  $('editUserStatus').textContent='';
+  show(editUserScreen);
+};
+$('backFromEditUser').onclick=()=>{editingUserId=null;show(adminScreen);};
+
+$('editUserAvatarBtn').onclick=()=>$('editUserAvatarInput').click();
+$('editUserAvatarInput').onchange=async()=>{
+  const file=$('editUserAvatarInput').files[0]; if(!file)return;
+  $('editUserAvatarInput').value='';
+  $('editUserStatus').textContent='Загрузка аватарки...';
+  const ext=file.name.split('.').pop()||'jpg';
+  const path=`avatars/${editingUserId}-${Date.now()}.${ext}`;
+  const {error:upErr}=await supabase.storage.from('media').upload(path,file,{upsert:true});
+  if(upErr){$('editUserStatus').textContent='Ошибка загрузки: '+upErr.message;return;}
+  const {data}=supabase.storage.from('media').getPublicUrl(path);
+  editingAvatarUrl=data.publicUrl;
+  const av=$('editUserAvatar');
+  av.innerHTML=`<img src="${editingAvatarUrl}" alt="Аватар">`;
+  $('editUserStatus').textContent='Аватарка загружена. Нажмите «Сохранить».';
+};
+
+$('saveEditUserBtn').onclick=async()=>{
+  if(!editingUserId)return;
+  const nick=$('editUserNick').value.trim();
+  if(!nick){$('editUserStatus').textContent='Введите ник';return;}
+  $('editUserStatus').textContent='Сохранение...';
+  const {error}=await supabase.rpc('admin_update_user',{
+    target_id:editingUserId,
+    new_nick:nick,
+    new_avatar:editingAvatarUrl||''
+  });
+  if(error){$('editUserStatus').textContent='Ошибка: '+error.message;return;}
+  $('editUserStatus').textContent='Профиль обновлён!';
 };
 
 $('loadChatsAdmin').onclick=async()=>{
