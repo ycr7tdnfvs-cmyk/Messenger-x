@@ -23,14 +23,16 @@
 
   .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #161b22; border-bottom: 1px solid #30363d; flex-shrink: 0; gap: 8px; }
   .title { font-size: 18px; font-weight: 600; color: #58a6ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .small { width: auto; padding: 8px 14px; font-size: 14px; background: #30363d; margin: 0; }
+  .small { width: auto; padding: 8px 12px; font-size: 13px; background: #30363d; margin: 0; }
 
   .content { flex: 1; padding: 16px; overflow-y: auto; }
   .chat-row { display: flex; align-items: center; padding: 12px; background: #161b22; border-radius: 12px; margin-bottom: 8px; cursor: pointer; border: 1px solid #30363d; }
   .chat-row:active { background: #1f2937; }
   .chat-avatar { width: 44px; height: 44px; border-radius: 50%; background: #30363d; display: flex; align-items: center; justify-content: center; font-weight: 600; color: #58a6ff; margin-right: 12px; flex-shrink: 0; }
   .chat-info { flex: 1; min-width: 0; }
+  .chat-name-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .chat-name { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-time { font-size: 12px; color: #8b949e; flex-shrink: 0; }
   .chat-preview { font-size: 13px; color: #8b949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 
   .user-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #161b22; border-radius: 10px; margin-top: 8px; cursor: pointer; border: 1px solid #30363d; }
@@ -81,9 +83,10 @@
 <div id="appScreen" class="screen">
   <div class="top">
     <div class="title">Messenger X</div>
-    <div style="display:flex;gap:8px">
+    <div style="display:flex;gap:6px">
       <button id="newChatBtn" class="small">+ Личный</button>
       <button id="newPublicBtn" class="small">+ Публичный</button>
+      <button id="publicListBtn" class="small">Публичные</button>
       <button id="logout" class="small">Выйти</button>
     </div>
   </div>
@@ -104,7 +107,7 @@
     <div style="width:70px"></div>
   </div>
   <div class="content">
-    <input id="search" placeholder="Введите ник или email для поиска...">
+    <input id="search" placeholder="Введите ник или email...">
     <div id="results"></div>
   </div>
 </div>
@@ -244,7 +247,7 @@ document.getElementById('logout').onclick = async () => {
   show(authScreen);
 };
 
-// ==== СПИСОК ЧАТОВ ====
+// ==== ИСТОРИЯ ЧАТОВ (сохраняется в БД) ====
 async function loadChats() {
   chatsListEl.innerHTML = '<p class="hint">Загрузка...</p>';
   const { data: memberships, error } = await supabase
@@ -253,15 +256,17 @@ async function loadChats() {
     .eq('user_id', currentUser.id);
 
   if (error) { chatsListEl.innerHTML = '<p style="color:#f85149">Ошибка: ' + error.message + '</p>'; return; }
-  chatsListEl.innerHTML = '';
   if (!memberships || memberships.length === 0) {
     chatsListEl.innerHTML = '<p class="hint">У вас пока нет чатов. Создайте личный или публичный чат.</p>';
     return;
   }
 
+  // Собираем данные по каждому чату: имя, последнее сообщение, время
+  const items = [];
   for (const m of memberships) {
     const conv = m.conversations;
     if (!conv) continue;
+
     let otherName = conv.title || 'Чат';
     if (!conv.is_group) {
       const { data: others } = await supabase
@@ -274,31 +279,48 @@ async function loadChats() {
         otherName = others[0].profiles.display_name || others[0].profiles.username || others[0].profiles.email;
       }
     }
+
     const { data: lastMsgs } = await supabase
       .from('messages')
       .select('content, message_type, created_at')
       .eq('conversation_id', conv.id)
       .order('created_at', { ascending: false })
       .limit(1);
+
     let preview = 'Нет сообщений';
+    let lastTime = conv.created_at || '';
     if (lastMsgs && lastMsgs[0]) {
       const m0 = lastMsgs[0];
       preview = m0.message_type === 'image' ? '📷 Фото' :
                 m0.message_type === 'video' ? '🎥 Видео' :
                 m0.message_type === 'audio' ? '🎤 Голосовое' : (m0.content || '');
+      lastTime = m0.created_at;
     }
+
+    items.push({ convId: conv.id, otherName, preview, lastTime, isGroup: conv.is_group });
+  }
+
+  // Сортировка: свежие сверху
+  items.sort((a, b) => new Date(b.lastTime || 0) - new Date(a.lastTime || 0));
+
+  chatsListEl.innerHTML = '';
+  items.forEach(it => {
+    const timeStr = it.lastTime ? new Date(it.lastTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
     const div = document.createElement('div');
     div.className = 'chat-row';
     div.innerHTML = `
-      <div class="chat-avatar">${(otherName || '?').slice(0,1).toUpperCase()}</div>
+      <div class="chat-avatar">${(it.otherName || '?').slice(0,1).toUpperCase()}</div>
       <div class="chat-info">
-        <div class="chat-name">${conv.is_group ? '👥 ' : ''}${otherName || 'Чат'}</div>
-        <div class="chat-preview">${preview}</div>
+        <div class="chat-name-row">
+          <div class="chat-name">${it.isGroup ? '👥 ' : ''}${it.otherName || 'Чат'}</div>
+          <div class="chat-time">${timeStr}</div>
+        </div>
+        <div class="chat-preview">${it.preview}</div>
       </div>
     `;
-    div.onclick = () => openChat(conv.id, otherName);
+    div.onclick = () => openChat(it.convId, it.otherName);
     chatsListEl.appendChild(div);
-  }
+  });
 }
 
 function openChat(convId, title) {
@@ -370,11 +392,12 @@ document.getElementById('createPublicBtn').onclick = async () => {
   show(appScreen);
 };
 
-// ==== СПИСОК ПУБЛИЧНЫХ ЧАТОВ ====
-document.getElementById('logout').addEventListener('dblclick', () => {
-  show(publicListScreen); loadPublicChats('');
-});
-// Для удобства добавим кнопку "Публичные" отдельно в коде (если нужно — скажи).
+document.getElementById('publicListBtn').onclick = () => {
+  pubSearchEl.value = '';
+  loadPublicChats('');
+  show(publicListScreen);
+};
+document.getElementById('backFromPublicList').onclick = () => show(appScreen);
 
 async function loadPublicChats(query) {
   const { data, error } = await supabase
@@ -387,7 +410,6 @@ async function loadPublicChats(query) {
   pubListEl.innerHTML = '';
   if (!data || data.length === 0) { pubListEl.innerHTML = '<p class="hint">Публичных чатов пока нет</p>'; return; }
   for (const c of data) {
-    // Проверяем, состоит ли текущий пользователь в этом чате
     const { data: mem } = await supabase
       .from('conversation_members')
       .select('conversation_id')
@@ -403,25 +425,19 @@ async function loadPublicChats(query) {
         <div class="public-desc">${c.description || ''}</div>
       </div>
     `;
-    if (inChat) {
-      const openBtn = document.createElement('button');
-      openBtn.className = 'join-btn';
-      openBtn.textContent = 'Открыть';
-      openBtn.onclick = () => openChat(c.id, c.title || 'Чат');
-      div.appendChild(openBtn);
-    } else {
-      const joinBtn = document.createElement('button');
-      joinBtn.className = 'join-btn';
-      joinBtn.textContent = 'Вступить';
-      joinBtn.onclick = async () => {
-        const { error: jErr } = await supabase.from('conversation_members').insert({
-          conversation_id: c.id, user_id: currentUser.id, role: 'member'
-        });
-        if (jErr) { alert('Ошибка вступления: ' + jErr.message); return; }
-        await loadPublicChats(query);
-      };
-      div.appendChild(joinBtn);
-    }
+    const btn = document.createElement('button');
+    btn.className = 'join-btn';
+    btn.textContent = inChat ? 'Открыть' : 'Вступить';
+    btn.onclick = async () => {
+      if (inChat) { openChat(c.id, c.title || 'Чат'); return; }
+      const { error: jErr } = await supabase.from('conversation_members').insert({
+        conversation_id: c.id, user_id: currentUser.id, role: 'member'
+      });
+      if (jErr) { alert('Ошибка вступления: ' + jErr.message); return; }
+      await loadPublicChats(query);
+      await loadChats();
+    };
+    div.appendChild(btn);
     pubListEl.appendChild(div);
   }
 }
@@ -494,14 +510,15 @@ document.getElementById('sendBtn').onclick = async () => {
 };
 msgInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('sendBtn').click(); });
 
-document.getElementById('back').onclick = () => {
+document.getElementById('back').onclick = async () => {
   if (currentChannel) currentChannel.unsubscribe();
   if (isRecording) stopRecording();
   currentConvId = null;
   show(appScreen);
-  loadChats();
+  await loadChats();
 };
 
+// ==== МЕДИА ====
 attachBtn.onclick = () => fileInput.click();
 fileInput.onchange = async () => {
   const file = fileInput.files[0];
