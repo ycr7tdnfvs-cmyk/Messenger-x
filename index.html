@@ -247,7 +247,7 @@ document.getElementById('logout').onclick = async () => {
   show(authScreen);
 };
 
-// ==== ИСТОРИЯ ЧАТОВ (сохраняется в БД) ====
+// ==== ИСТОРИЯ ЧАТОВ ====
 async function loadChats() {
   chatsListEl.innerHTML = '<p class="hint">Загрузка...</p>';
   const { data: memberships, error } = await supabase
@@ -261,7 +261,6 @@ async function loadChats() {
     return;
   }
 
-  // Собираем данные по каждому чату: имя, последнее сообщение, время
   const items = [];
   for (const m of memberships) {
     const conv = m.conversations;
@@ -300,7 +299,6 @@ async function loadChats() {
     items.push({ convId: conv.id, otherName, preview, lastTime, isGroup: conv.is_group });
   }
 
-  // Сортировка: свежие сверху
   items.sort((a, b) => new Date(b.lastTime || 0) - new Date(a.lastTime || 0));
 
   chatsListEl.innerHTML = '';
