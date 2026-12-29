@@ -2,219 +2,380 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Messenger X</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,sans-serif}
-body{background:#0d1117;color:#fff;min-height:100vh;overflow-x:hidden}
-.screen{min-height:100vh;display:none;flex-direction:column}
-.screen.active{display:flex}
-.card{max-width:400px;margin:40px auto;background:#161b22;padding:20px;border-radius:16px;width:100%}
-input,button{padding:12px;border-radius:10px;border:none;font-size:16px}
-input{width:100%;background:#0d1117;color:#fff;border:1px solid #30363d;margin-bottom:8px}
-button{background:#238636;color:#fff;font-weight:600;width:100%;margin-top:6px}
-.gray{background:#30363d}
-.top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#161b22;border-bottom:1px solid #30363d}
-.title{font-size:18px;font-weight:600;color:#58a6ff}
-.small{width:auto;padding:8px 14px;font-size:14px;background:#30363d}
-.content{flex:1;padding:16px;overflow-y:auto}
-.user-row{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#161b22;border-radius:10px;margin-top:8px;cursor:pointer}
-.user-row:active{background:#1f2937}
-#status{text-align:center;color:#8b949e;margin-top:10px;font-size:14px}
-#chatScreen .messages{flex:1;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
-.msg{max-width:80%;padding:8px 12px;border-radius:14px;font-size:15px;word-wrap:break-word}
-.msg.me{align-self:flex-end;background:#238636}
-.msg.other{align-self:flex-start;background:#30363d}
-.msg-time{font-size:11px;opacity:.7;margin-top:4px;display:block;text-align:right}
-.chat-input{display:flex;gap:8px;padding:10px;background:#161b22;border-top:1px solid #30363d}
-.chat-input input{flex:1;margin:0}
-.chat-input button{width:auto;padding:12px 18px}
-.nickline{font-size:13px;color:#8b949e}
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  html, body { height: 100%; background: #0d1117; color: #fff; overflow: hidden; }
+
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; background: #0d1117; }
+  .screen.active { display: flex; }
+
+  #authScreen { justify-content: center; padding: 20px; overflow-y: auto; }
+  #authScreen h2 { text-align: center; color: #58a6ff; margin-bottom: 20px; font-size: 26px; }
+  .card { max-width: 400px; margin: 0 auto; background: #161b22; padding: 20px; border-radius: 16px; width: 100%; border: 1px solid #30363d; }
+  input, button { padding: 12px; border-radius: 10px; border: none; font-size: 16px; width: 100%; }
+  input { background: #0d1117; color: #fff; border: 1px solid #30363d; margin-bottom: 10px; outline: none; }
+  input:focus { border-color: #58a6ff; }
+  button { background: #238636; color: #fff; font-weight: 600; margin-top: 8px; cursor: pointer; }
+  button:active { opacity: 0.8; }
+  .gray { background: #30363d; }
+  #status { text-align: center; color: #8b949e; margin-top: 12px; font-size: 14px; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #161b22; border-bottom: 1px solid #30363d; flex-shrink: 0; }
+  .title { font-size: 18px; font-weight: 600; color: #58a6ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { width: auto; padding: 8px 14px; font-size: 14px; background: #30363d; margin: 0; }
+
+  .content { flex: 1; padding: 16px; overflow-y: auto; }
+  .user-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #161b22; border-radius: 10px; margin-top: 8px; cursor: pointer; border: 1px solid #30363d; }
+  .user-row:active { background: #1f2937; }
+  .nickline { font-size: 13px; color: #8b949e; }
+
+  #chatScreen .messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
+  .msg { max-width: 80%; padding: 8px 12px; border-radius: 14px; font-size: 15px; word-wrap: break-word; }
+  .msg.me { align-self: flex-end; background: #238636; }
+  .msg.other { align-self: flex-start; background: #30363d; }
+  .msg-time { font-size: 11px; opacity: 0.7; margin-top: 4px; display: block; text-align: right; }
+  .msg img, .msg video { max-width: 100%; border-radius: 8px; display: block; margin-top: 4px; }
+  .msg audio { width: 220px; height: 40px; display: block; margin-top: 4px; }
+  .msg-file-link { display: block; margin-top: 4px; color: #58a6ff; font-size: 13px; text-decoration: underline; }
+
+  .chat-input { display: flex; gap: 6px; padding: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); background: #161b22; border-top: 1px solid #30363d; flex-shrink: 0; align-items: center; }
+  .chat-input input { flex: 1; margin: 0; min-width: 0; }
+  .icon-btn { width: 44px; height: 44px; padding: 0; margin: 0; flex-shrink: 0; font-size: 20px; background: #30363d; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .send-btn { width: auto; padding: 0 14px; height: 44px; margin: 0; flex-shrink: 0; font-size: 18px; }
+
+  .hidden-input { display: none; }
+  .recording { background: #f85149 !important; }
 </style>
 </head>
 <body>
 
+<!-- ЭКРАН ВХОДА -->
 <div id="authScreen" class="screen active">
-  <h2 style="text-align:center;color:#58a6ff;margin-top:40px">Messenger X</h2>
+  <h2>Messenger X</h2>
   <div class="card">
     <input id="nick" placeholder="Ваш ник (как вас увидят)">
-    <input id="email" type="email" placeholder="Email">
-    <input id="password" type="password" placeholder="Пароль (мин. 6 символов)">
+    <input id="email" type="email" placeholder="Email" autocomplete="email">
+    <input id="password" type="password" placeholder="Пароль (мин. 6 символов)" autocomplete="new-password">
     <button id="signup">Зарегистрироваться</button>
     <button id="login" class="gray">Войти</button>
     <div id="status"></div>
   </div>
 </div>
 
+<!-- ЭКРАН ПОИСКА -->
 <div id="appScreen" class="screen">
   <div class="top">
     <div class="title">Messenger X</div>
     <button id="logout" class="small">Выйти</button>
   </div>
   <div class="content">
-    <p style="color:#8b949e;font-size:14px">Вы вошли как: <strong id="userNick" style="color:#fff"></strong> <span id="userEmail" class="nickline"></span></p>
-    <input id="search" placeholder="Поиск по нику или email..." style="margin-top:16px">
+    <p style="color:#8b949e;font-size:14px;margin-bottom:12px">
+      Вы вошли как: <strong id="userNick" style="color:#fff"></strong>
+      <span id="userEmail" class="nickline"></span>
+    </p>
+    <input id="search" placeholder="Поиск по нику или email...">
     <div id="results"></div>
   </div>
 </div>
 
+<!-- ЭКРАН ЧАТА -->
 <div id="chatScreen" class="screen">
   <div class="top">
     <button id="back" class="small">← Назад</button>
-    <div class="title" id="chatTitle" style="font-size:16px">Чат</div>
+    <div class="title" id="chatTitle" style="font-size:16px;text-align:center;flex:1">Чат</div>
     <div style="width:70px"></div>
   </div>
   <div class="messages" id="messages"></div>
   <div class="chat-input">
-    <input id="msgInput" placeholder="Сообщение..." />
-    <button id="sendBtn">➤</button>
+    <input type="file" id="fileInput" class="hidden-input" accept="image/*,video/*">
+    <input type="file" id="galleryInput" class="hidden-input" accept="image/*,video/*">
+    <button id="attachBtn" class="icon-btn" title="Фото/Видео">📎</button>
+    <input id="msgInput" placeholder="Сообщение..." autocomplete="off" />
+    <button id="micBtn" class="icon-btn" title="Голосовое">🎤</button>
+    <button id="sendBtn" class="send-btn">➤</button>
   </div>
 </div>
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-const supabase = createClient('https://tktunumocqkfjygxtjzc.supabase.co','sb_publishable_NqY_fOmWM_xA4aIH6dOH-A_50xLbRcY');
 
-const authScreen=document.getElementById('authScreen');
-const appScreen=document.getElementById('appScreen');
-const chatScreen=document.getElementById('chatScreen');
-const nickEl=document.getElementById('nick');
-const email=document.getElementById('email');
-const pass=document.getElementById('password');
-const status=document.getElementById('status');
-const userNick=document.getElementById('userNick');
-const userEmail=document.getElementById('userEmail');
-const search=document.getElementById('search');
-const results=document.getElementById('results');
-const messagesEl=document.getElementById('messages');
-const msgInput=document.getElementById('msgInput');
-const chatTitle=document.getElementById('chatTitle');
+const supabase = createClient(
+  'https://tktunumocqkfjygxtjzc.supabase.co',
+  'sb_publishable_NqY_fOmWM_xA4aIH6dOH-A_50xLbRcY'
+);
 
-let currentUser=null, currentProfile=null, currentConvId=null, currentChannel=null;
+const authScreen = document.getElementById('authScreen');
+const appScreen  = document.getElementById('appScreen');
+const chatScreen = document.getElementById('chatScreen');
 
-function show(screen){
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+const nickEl     = document.getElementById('nick');
+const emailEl    = document.getElementById('email');
+const passEl     = document.getElementById('password');
+const statusEl   = document.getElementById('status');
+const userNickEl = document.getElementById('userNick');
+const userEmailEl= document.getElementById('userEmail');
+const searchEl   = document.getElementById('search');
+const resultsEl  = document.getElementById('results');
+const messagesEl = document.getElementById('messages');
+const msgInput   = document.getElementById('msgInput');
+const chatTitle  = document.getElementById('chatTitle');
+const fileInput  = document.getElementById('fileInput');
+const attachBtn  = document.getElementById('attachBtn');
+const micBtn     = document.getElementById('micBtn');
+
+let currentUser = null;
+let currentProfile = null;
+let currentConvId = null;
+let currentChannel = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+
+function show(screen) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   screen.classList.add('active');
 }
 
-async function loadProfile(){
-  const {data}=await supabase.from('profiles').select('*').eq('id',currentUser.id).single();
-  currentProfile=data;
-  userNick.textContent=(data&&(data.display_name||data.username))||'Без ника';
-  userEmail.textContent=data&&data.email?'('+data.email+')':'';
+async function loadProfile() {
+  const { data } = await supabase.from('profiles').select('*').eq('id', currentUser.id).single();
+  currentProfile = data;
+  userNickEl.textContent = (data && (data.display_name || data.username)) || 'Без ника';
+  userEmailEl.textContent = data && data.email ? '(' + data.email + ')' : '';
 }
 
-document.getElementById('signup').onclick=async()=>{
-  const nick=nickEl.value.trim();
-  if(!nick){status.textContent='Введите ник';return;}
-  status.textContent='Регистрация...';
-  const {data,error}=await supabase.auth.signUp({email:email.value,password:pass.value});
-  if(error){status.textContent='Ошибка: '+error.message;return;}
-  // если сессия сразу есть (без подтверждения почты) — сохраняем ник
-  if(data.user){
-    await supabase.from('profiles').upsert({id:data.user.id,email:data.user.email,display_name:nick,username:nick.toLowerCase()},{onConflict:'id'});
+document.getElementById('signup').onclick = async () => {
+  const nick = nickEl.value.trim();
+  if (!nick) { statusEl.textContent = 'Введите ник'; return; }
+  statusEl.textContent = 'Регистрация...';
+  const { data, error } = await supabase.auth.signUp({ email: emailEl.value.trim(), password: passEl.value });
+  if (error) { statusEl.textContent = 'Ошибка: ' + error.message; return; }
+  if (data.user) {
+    await supabase.from('profiles').upsert({
+      id: data.user.id,
+      email: data.user.email,
+      display_name: nick,
+      username: nick.toLowerCase()
+    }, { onConflict: 'id' });
   }
-  status.textContent='Готово! Проверьте почту или войдите.';
+  statusEl.textContent = 'Готово! Теперь нажмите Войти.';
 };
 
-document.getElementById('login').onclick=async()=>{
-  const {data,error}=await supabase.auth.signInWithPassword({email:email.value,password:pass.value});
-  if(error){status.textContent='Ошибка: '+error.message;return;}
-  currentUser=data.user;
+document.getElementById('login').onclick = async () => {
+  statusEl.textContent = 'Вход...';
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: emailEl.value.trim(),
+    password: passEl.value
+  });
+  if (error) { statusEl.textContent = 'Ошибка: ' + error.message; return; }
+  currentUser = data.user;
   show(appScreen);
   await loadProfile();
-  // Если ника ещё нет — сохраняем из поля ввода (если заполнено)
-  if((!currentProfile||!currentProfile.display_name)&&nickEl.value.trim()){
-    const nick=nickEl.value.trim();
-    await supabase.from('profiles').upsert({id:currentUser.id,email:currentUser.email,display_name:nick,username:nick.toLowerCase()},{onConflict:'id'});
+  if ((!currentProfile || !currentProfile.display_name) && nickEl.value.trim()) {
+    const nick = nickEl.value.trim();
+    await supabase.from('profiles').upsert({
+      id: currentUser.id,
+      email: currentUser.email,
+      display_name: nick,
+      username: nick.toLowerCase()
+    }, { onConflict: 'id' });
     await loadProfile();
   }
   loadUsers('');
 };
 
-document.getElementById('logout').onclick=async()=>{
-  if(currentChannel) currentChannel.unsubscribe();
+document.getElementById('logout').onclick = async () => {
+  if (currentChannel) currentChannel.unsubscribe();
   await supabase.auth.signOut();
-  currentUser=null; currentProfile=null; currentConvId=null;
+  currentUser = null; currentProfile = null; currentConvId = null;
   show(authScreen);
 };
 
-async function loadUsers(query){
-  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username').or(`email.ilike.%${query}%,display_name.ilike.%${query}%,username.ilike.%${query}%`).limit(30);
-  if(error){results.innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
-  results.innerHTML='';
-  const list=(data||[]).filter(u=>u.id!==currentUser.id);
-  if(list.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
-  list.forEach(u=>{
-    const div=document.createElement('div');
-    div.className='user-row';
-    const name=u.display_name||u.username||'Без ника';
-    div.innerHTML='<div><div style="font-weight:600">'+name+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
-    div.onclick=()=>openOrCreateChat(u);
-    results.appendChild(div);
+async function loadUsers(query) {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id,email,display_name,username')
+    .or(`email.ilike.%${query}%,display_name.ilike.%${query}%,username.ilike.%${query}%`)
+    .limit(30);
+  if (error) { resultsEl.innerHTML = '<p style="color:#f85149">Ошибка: ' + error.message + '</p>'; return; }
+  resultsEl.innerHTML = '';
+  const list = (data || []).filter(u => u.id !== currentUser.id);
+  if (list.length === 0) { resultsEl.innerHTML = '<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>'; return; }
+  list.forEach(u => {
+    const div = document.createElement('div');
+    div.className = 'user-row';
+    const name = u.display_name || u.username || 'Без ника';
+    div.innerHTML = `<div><div style="font-weight:600">${name}</div><div style="color:#8b949e;font-size:13px">${u.email || ''}</div></div><div style="color:#58a6ff;font-size:20px">→</div>`;
+    div.onclick = () => openOrCreateChat(u);
+    resultsEl.appendChild(div);
   });
 }
-search.oninput=()=>loadUsers(search.value.trim());
+searchEl.oninput = () => loadUsers(searchEl.value.trim());
 
-async function openOrCreateChat(other){
-  const {data:existing, error}=await supabase.rpc('get_or_create_dm',{other_user:other.id});
-  if(error||!existing){alert('Не удалось создать чат: '+(error?error.message:'unknown'));return;}
-  currentConvId=existing;
-  chatTitle.textContent=other.display_name||other.username||'Чат';
+async function openOrCreateChat(other) {
+  const { data: convId, error } = await supabase.rpc('get_or_create_dm', { other_user: other.id });
+  if (error || !convId) { alert('Не удалось создать чат: ' + (error ? error.message : 'unknown')); return; }
+  currentConvId = convId;
+  chatTitle.textContent = other.display_name || other.username || 'Чат';
   show(chatScreen);
   await loadMessages();
   subscribeRealtime();
 }
 
-async function loadMessages(){
-  const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',currentConvId).order('created_at');
-  messagesEl.innerHTML='';
-  if(error){messagesEl.innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
-  data.forEach(m=>renderMessage(m));
-  messagesEl.scrollTop=messagesEl.scrollHeight;
+async function loadMessages() {
+  const { data, error } = await supabase
+    .from('messages')
+    .select('*')
+    .eq('conversation_id', currentConvId)
+    .order('created_at', { ascending: true });
+  messagesEl.innerHTML = '';
+  if (error) { messagesEl.innerHTML = '<p style="color:#f85149">Ошибка: ' + error.message + '</p>'; return; }
+  (data || []).forEach(m => renderMessage(m));
+  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function renderMessage(m){
-  const div=document.createElement('div');
-  div.className='msg '+(m.sender_id===currentUser.id?'me':'other');
-  const time=new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  div.innerHTML=m.content+'<span class="msg-time">'+time+'</span>';
+function getPublicUrl(path) {
+  const { data } = supabase.storage.from('media').getPublicUrl(path);
+  return data.publicUrl;
+}
+
+function renderMessage(m) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (m.sender_id === currentUser.id ? 'me' : 'other');
+  const time = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  let contentHtml = '';
+  if (m.attachment_path) {
+    const url = getPublicUrl(m.attachment_path);
+    if (m.message_type === 'image') {
+      contentHtml = `<img src="${url}" alt="Фото">`;
+    } else if (m.message_type === 'video') {
+      contentHtml = `<video controls preload="metadata" src="${url}"></video>`;
+    } else if (m.message_type === 'audio') {
+      contentHtml = `<audio controls preload="metadata" src="${url}"></audio>`;
+    } else {
+      contentHtml = `<a class="msg-file-link" href="${url}" target="_blank">Файл</a>`;
+    }
+  }
+  if (m.content) contentHtml += `<div style="margin-top:4px">${m.content}</div>`;
+  div.innerHTML = contentHtml + `<span class="msg-time">${time}</span>`;
   messagesEl.appendChild(div);
-  messagesEl.scrollTop=messagesEl.scrollHeight;
+  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function subscribeRealtime(){
-  if(currentChannel) currentChannel.unsubscribe();
-  currentChannel=supabase.channel('room:'+currentConvId)
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+currentConvId},payload=>{
+function subscribeRealtime() {
+  if (currentChannel) currentChannel.unsubscribe();
+  currentChannel = supabase
+    .channel('room:' + currentConvId)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'messages',
+      filter: 'conversation_id=eq.' + currentConvId
+    }, payload => {
+      if (payload.new.sender_id === currentUser.id) return;
       renderMessage(payload.new);
     })
     .subscribe();
 }
 
-document.getElementById('sendBtn').onclick=async()=>{
-  const text=msgInput.value.trim();
-  if(!text) return;
-  msgInput.value='';
-  const {error}=await supabase.from('messages').insert({
-    conversation_id:currentConvId,
-    sender_id:currentUser.id,
-    content:text,
-    message_type:'text'
+document.getElementById('sendBtn').onclick = async () => {
+  const text = msgInput.value.trim();
+  if (!text) return;
+  msgInput.value = '';
+  const { error } = await supabase.from('messages').insert({
+    conversation_id: currentConvId,
+    sender_id: currentUser.id,
+    content: text,
+    message_type: 'text'
   });
-  if(error) alert('Ошибка отправки: '+error.message);
+  if (error) { alert('Ошибка отправки: ' + error.message); return; }
+  await loadMessages();
 };
-msgInput.addEventListener('keydown',e=>{if(e.key==='Enter') document.getElementById('sendBtn').click();});
 
-document.getElementById('back').onclick=()=>{
-  if(currentChannel) currentChannel.unsubscribe();
-  currentConvId=null;
+msgInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('sendBtn').click();
+});
+
+document.getElementById('back').onclick = () => {
+  if (currentChannel) currentChannel.unsubscribe();
+  if (isRecording) stopRecording();
+  currentConvId = null;
   show(appScreen);
 };
 
-const {data:{session}}=await supabase.auth.getSession();
-if(session){
-  currentUser=session.user;
+// ==== ФОТО И ВИДЕО ====
+attachBtn.onclick = () => fileInput.click();
+
+fileInput.onchange = async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  fileInput.value = '';
+  await uploadMedia(file);
+};
+
+async function uploadMedia(file) {
+  if (!currentConvId) return;
+  const ext = file.name.split('.').pop() || (file.type.startsWith('video') ? 'mp4' : 'jpg');
+  const path = `${currentConvId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+
+  const { error: upErr } = await supabase.storage.from('media').upload(path, file, { upsert: false });
+  if (upErr) { alert('Ошибка загрузки: ' + upErr.message); return; }
+
+  let type = 'file';
+  if (file.type.startsWith('image/')) type = 'image';
+  else if (file.type.startsWith('video/')) type = 'video';
+  else if (file.type.startsWith('audio/')) type = 'audio';
+
+  const { error: msgErr } = await supabase.from('messages').insert({
+    conversation_id: currentConvId,
+    sender_id: currentUser.id,
+    content: '',
+    message_type: type,
+    attachment_path: path
+  });
+  if (msgErr) { alert('Ошибка отправки: ' + msgErr.message); return; }
+  await loadMessages();
+}
+
+// ==== ГОЛОСОВЫЕ ====
+micBtn.onclick = async () => {
+  if (isRecording) {
+    stopRecording();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    recordedChunks = [];
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+      if (blob.size > 0) await uploadMedia(new File([blob], `voice-${Date.now()}.webm`, { type: 'audio/webm' }));
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    micBtn.classList.add('recording');
+    micBtn.textContent = '⏹';
+  } catch (err) {
+    alert('Микрофон недоступен: ' + err.message);
+  }
+};
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  isRecording = false;
+  micBtn.classList.remove('recording');
+  micBtn.textContent = '🎤';
+}
+
+// Автовход
+const { data: { session } } = await supabase.auth.getSession();
+if (session) {
+  currentUser = session.user;
   show(appScreen);
   await loadProfile();
   loadUsers('');
