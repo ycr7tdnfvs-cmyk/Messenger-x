@@ -29,13 +29,15 @@ button{background:#238636;color:#fff;font-weight:600;width:100%;margin-top:6px}
 .chat-input{display:flex;gap:8px;padding:10px;background:#161b22;border-top:1px solid #30363d}
 .chat-input input{flex:1;margin:0}
 .chat-input button{width:auto;padding:12px 18px}
+.nickline{font-size:13px;color:#8b949e}
 </style>
 </head>
 <body>
 
 <div id="authScreen" class="screen active">
-  <h2 style="text-align:center;color:#58a6ff;margin-top:60px">Messenger X</h2>
+  <h2 style="text-align:center;color:#58a6ff;margin-top:40px">Messenger X</h2>
   <div class="card">
+    <input id="nick" placeholder="Ваш ник (как вас увидят)">
     <input id="email" type="email" placeholder="Email">
     <input id="password" type="password" placeholder="Пароль (мин. 6 символов)">
     <button id="signup">Зарегистрироваться</button>
@@ -50,8 +52,8 @@ button{background:#238636;color:#fff;font-weight:600;width:100%;margin-top:6px}
     <button id="logout" class="small">Выйти</button>
   </div>
   <div class="content">
-    <p style="color:#8b949e;font-size:14px">Вы вошли как: <strong id="userEmail" style="color:#fff"></strong></p>
-    <input id="search" placeholder="Поиск по email или имени..." style="margin-top:16px">
+    <p style="color:#8b949e;font-size:14px">Вы вошли как: <strong id="userNick" style="color:#fff"></strong> <span id="userEmail" class="nickline"></span></p>
+    <input id="search" placeholder="Поиск по нику или email..." style="margin-top:16px">
     <div id="results"></div>
   </div>
 </div>
@@ -76,9 +78,11 @@ const supabase = createClient('https://tktunumocqkfjygxtjzc.supabase.co','sb_pub
 const authScreen=document.getElementById('authScreen');
 const appScreen=document.getElementById('appScreen');
 const chatScreen=document.getElementById('chatScreen');
+const nickEl=document.getElementById('nick');
 const email=document.getElementById('email');
 const pass=document.getElementById('password');
 const status=document.getElementById('status');
+const userNick=document.getElementById('userNick');
 const userEmail=document.getElementById('userEmail');
 const search=document.getElementById('search');
 const results=document.getElementById('results');
@@ -86,41 +90,66 @@ const messagesEl=document.getElementById('messages');
 const msgInput=document.getElementById('msgInput');
 const chatTitle=document.getElementById('chatTitle');
 
-let currentUser=null, currentConvId=null, currentChannel=null;
+let currentUser=null, currentProfile=null, currentConvId=null, currentChannel=null;
 
 function show(screen){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   screen.classList.add('active');
 }
 
+async function loadProfile(){
+  const {data}=await supabase.from('profiles').select('*').eq('id',currentUser.id).single();
+  currentProfile=data;
+  userNick.textContent=(data&&(data.display_name||data.username))||'Без ника';
+  userEmail.textContent=data&&data.email?'('+data.email+')':'';
+}
+
 document.getElementById('signup').onclick=async()=>{
-  const {error}=await supabase.auth.signUp({email:email.value,password:pass.value});
-  status.textContent=error?'Ошибка: '+error.message:'Готово! Проверь почту.';
+  const nick=nickEl.value.trim();
+  if(!nick){status.textContent='Введите ник';return;}
+  status.textContent='Регистрация...';
+  const {data,error}=await supabase.auth.signUp({email:email.value,password:pass.value});
+  if(error){status.textContent='Ошибка: '+error.message;return;}
+  // если сессия сразу есть (без подтверждения почты) — сохраняем ник
+  if(data.user){
+    await supabase.from('profiles').upsert({id:data.user.id,email:data.user.email,display_name:nick,username:nick.toLowerCase()},{onConflict:'id'});
+  }
+  status.textContent='Готово! Проверьте почту или войдите.';
 };
+
 document.getElementById('login').onclick=async()=>{
   const {data,error}=await supabase.auth.signInWithPassword({email:email.value,password:pass.value});
   if(error){status.textContent='Ошибка: '+error.message;return;}
   currentUser=data.user;
   show(appScreen);
-  userEmail.textContent=currentUser.email;
+  await loadProfile();
+  // Если ника ещё нет — сохраняем из поля ввода (если заполнено)
+  if((!currentProfile||!currentProfile.display_name)&&nickEl.value.trim()){
+    const nick=nickEl.value.trim();
+    await supabase.from('profiles').upsert({id:currentUser.id,email:currentUser.email,display_name:nick,username:nick.toLowerCase()},{onConflict:'id'});
+    await loadProfile();
+  }
   loadUsers('');
 };
+
 document.getElementById('logout').onclick=async()=>{
   if(currentChannel) currentChannel.unsubscribe();
   await supabase.auth.signOut();
-  currentUser=null; currentConvId=null;
+  currentUser=null; currentProfile=null; currentConvId=null;
   show(authScreen);
 };
 
 async function loadUsers(query){
-  const {data,error}=await supabase.from('profiles').select('id,email,display_name').or(`email.ilike.%${query}%,display_name.ilike.%${query}%`).limit(20);
+  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username').or(`email.ilike.%${query}%,display_name.ilike.%${query}%,username.ilike.%${query}%`).limit(30);
   if(error){results.innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
   results.innerHTML='';
-  if(!data||data.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
-  data.filter(u=>u.id!==currentUser.id).forEach(u=>{
+  const list=(data||[]).filter(u=>u.id!==currentUser.id);
+  if(list.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
+  list.forEach(u=>{
     const div=document.createElement('div');
     div.className='user-row';
-    div.innerHTML='<div><div style="font-weight:600">'+(u.display_name||u.email)+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
+    const name=u.display_name||u.username||'Без ника';
+    div.innerHTML='<div><div style="font-weight:600">'+name+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
     div.onclick=()=>openOrCreateChat(u);
     results.appendChild(div);
   });
@@ -131,7 +160,7 @@ async function openOrCreateChat(other){
   const {data:existing, error}=await supabase.rpc('get_or_create_dm',{other_user:other.id});
   if(error||!existing){alert('Не удалось создать чат: '+(error?error.message:'unknown'));return;}
   currentConvId=existing;
-  chatTitle.textContent=other.display_name||other.email;
+  chatTitle.textContent=other.display_name||other.username||'Чат';
   show(chatScreen);
   await loadMessages();
   subscribeRealtime();
@@ -187,7 +216,7 @@ const {data:{session}}=await supabase.auth.getSession();
 if(session){
   currentUser=session.user;
   show(appScreen);
-  userEmail.textContent=currentUser.email;
+  await loadProfile();
   loadUsers('');
 }
 </script>
