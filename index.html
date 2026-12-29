@@ -1,102 +1,63 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Messenger X</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body {
-      background: #0d1117;
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 20px;
-    }
-    h1 { font-size: 28px; margin-bottom: 20px; color: #58a6ff; }
-    .card {
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 16px;
-      padding: 20px;
-      width: 100%;
-      max-width: 400px;
-    }
-    input {
-      width: 100%;
-      padding: 12px;
-      margin-bottom: 12px;
-      border-radius: 10px;
-      border: 1px solid #30363d;
-      background: #0d1117;
-      color: #fff;
-      font-size: 16px;
-    }
-    button {
-      width: 100%;
-      padding: 14px;
-      border-radius: 10px;
-      border: none;
-      background: #238636;
-      color: #fff;
-      font-size: 16px;
-      font-weight: 600;
-    }
-    button:active { opacity: 0.8; }
-    #status { margin-top: 12px; text-align: center; font-size: 14px; color: #8b949e; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Messenger X</title>
+<style>
+body{background:#0d1117;color:#fff;font-family:sans-serif;margin:0;padding:20px}
+.card{max-width:400px;margin:40px auto;background:#161b22;padding:20px;border-radius:16px}
+input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
+input{background:#0d1117;color:#fff;border:1px solid #30363d}
+button{background:#238636;color:#fff;font-weight:600}
+#app{display:none}
+#status{text-align:center;color:#8b949e;margin-top:10px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px;background:#161b22}
+</style>
 </head>
 <body>
-  <h1>Messenger X</h1>
-  <div class="card">
-    <input id="email" type="email" placeholder="Email" autocomplete="email" />
-    <input id="password" type="password" placeholder="Пароль (мин. 6 символов)" autocomplete="new-password" />
-    <button id="signupBtn">Зарегистрироваться</button>
-    <button id="loginBtn" style="background:#30363d; margin-top:10px;">Войти</button>
-    <div id="status"></div>
-  </div>
+<div id="auth">
+<h2 style="text-align:center;color:#58a6ff">Messenger X</h2>
+<div class="card">
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Пароль">
+<button id="signup">Зарегистрироваться</button>
+<button id="login" style="background:#30363d">Войти</button>
+<div id="status"></div>
+</div>
+</div>
 
-  <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+<div id="app">
+<div class="top">
+<b style="color:#58a6ff">Messenger X</b>
+<button id="logout" style="width:auto;padding:6px 12px;background:#30363d">Выйти</button>
+</div>
+<p style="padding:20px">Вы вошли как: <b id="userEmail"></b></p>
+</div>
 
-    const SUPABASE_URL = 'https://tktunumocqkfjygxtjzc.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_NqY_fOmWM_xA4aIH6dOH-A_50xLbRcY';
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const supabase = createClient('https://tktunumocqkfjygxtjzc.supabase.co','sb_publishable_NqY_fOmWM_xA4aIH6dOH-A_50xLbRcY');
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const auth = document.getElementById('auth'), app = document.getElementById('app');
+const email = document.getElementById('email'), pass = document.getElementById('password');
+const status = document.getElementById('status'), userEmail = document.getElementById('userEmail');
 
-    const emailEl = document.getElementById('email');
-    const passEl = document.getElementById('password');
-    const statusEl = document.getElementById('status');
+function showApp(user){auth.style.display='none';app.style.display='block';userEmail.textContent=user.email}
 
-    function setStatus(msg) { statusEl.textContent = msg; }
-
-    document.getElementById('signupBtn').addEventListener('click', async () => {
-      setStatus('Регистрация...');
-      const { data, error } = await supabase.auth.signUp({
-        email: emailEl.value,
-        password: passEl.value,
-        options: { emailRedirectTo: window.location.origin }
-      });
-      if (error) setStatus('Ошибка: ' + error.message);
-      else setStatus('Готово! Проверь почту для подтверждения.');
-    });
-
-    document.getElementById('loginBtn').addEventListener('click', async () => {
-      setStatus('Вход...');
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: emailEl.value,
-        password: passEl.value
-      });
-      if (error) setStatus('Ошибка: ' + error.message);
-      else setStatus('Вход выполнен: ' + data.user.email);
-    });
-
-    // Проверка, если уже вошёл
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) setStatus('Вы вошли как: ' + session.user.email);
-  </script>
+document.getElementById('signup').onclick = async () => {
+  const {error} = await supabase.auth.signUp({email:email.value,password:pass.value});
+  status.textContent = error ? 'Ошибка: '+error.message : 'Проверь почту';
+};
+document.getElementById('login').onclick = async () => {
+  const {data,error} = await supabase.auth.signInWithPassword({email:email.value,password:pass.value});
+  if(error) status.textContent = 'Ошибка: '+error.message; else showApp(data.user);
+};
+document.getElementById('logout').onclick = async () => {
+  await supabase.auth.signOut(); auth.style.display='block'; app.style.display='none';
+};
+const {data:{session}} = await supabase.auth.getSession();
+if(session) showApp(session.user);
+</script>
 </body>
 </html>
