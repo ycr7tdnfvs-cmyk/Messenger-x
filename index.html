@@ -90,7 +90,6 @@
   <div class="messages" id="messages"></div>
   <div class="chat-input">
     <input type="file" id="fileInput" class="hidden-input" accept="image/*,video/*">
-    <input type="file" id="galleryInput" class="hidden-input" accept="image/*,video/*">
     <button id="attachBtn" class="icon-btn" title="Фото/Видео">📎</button>
     <input id="msgInput" placeholder="Сообщение..." autocomplete="off" />
     <button id="micBtn" class="icon-btn" title="Голосовое">🎤</button>
@@ -338,7 +337,7 @@ async function uploadMedia(file) {
   await loadMessages();
 }
 
-// ==== ГОЛОСОВЫЕ ====
+// ==== ГОЛОСОВЫЕ (MP4/M4A для iPhone) ====
 micBtn.onclick = async () => {
   if (isRecording) {
     stopRecording();
@@ -346,13 +345,19 @@ micBtn.onclick = async () => {
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mediaRecorder = new MediaRecorder(stream);
+    // iPhone Safari записывает audio/mp4, Android/Chrome — audio/webm
+    const mime = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+    mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
     recordedChunks = [];
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(recordedChunks, { type: 'audio/webm' });
-      if (blob.size > 0) await uploadMedia(new File([blob], `voice-${Date.now()}.webm`, { type: 'audio/webm' }));
+      const isMp4 = mime === 'audio/mp4';
+      const blob = new Blob(recordedChunks, { type: mime });
+      if (blob.size > 0) {
+        const ext = isMp4 ? 'm4a' : 'webm';
+        await uploadMedia(new File([blob], `voice-${Date.now()}.${ext}`, { type: mime }));
+      }
     };
     mediaRecorder.start();
     isRecording = true;
