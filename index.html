@@ -30,6 +30,7 @@
   .user-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #161b22; border-radius: 10px; margin-top: 8px; cursor: pointer; border: 1px solid #30363d; }
   .user-row:active { background: #1f2937; }
   .nickline { font-size: 13px; color: #8b949e; }
+  .hint { color: #8b949e; margin-top: 16px; font-size: 14px; text-align: center; }
 
   #chatScreen .messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
   .msg { max-width: 80%; padding: 8px 12px; border-radius: 14px; font-size: 15px; word-wrap: break-word; }
@@ -75,7 +76,7 @@
       Вы вошли как: <strong id="userNick" style="color:#fff"></strong>
       <span id="userEmail" class="nickline"></span>
     </p>
-    <input id="search" placeholder="Поиск по нику или email...">
+    <input id="search" placeholder="Введите ник или email для поиска...">
     <div id="results"></div>
   </div>
 </div>
@@ -181,7 +182,8 @@ document.getElementById('login').onclick = async () => {
     }, { onConflict: 'id' });
     await loadProfile();
   }
-  loadUsers('');
+  // НЕ загружаем всех пользователей автоматически
+  resultsEl.innerHTML = '<p class="hint">Введите ник или email, чтобы найти человека</p>';
 };
 
 document.getElementById('logout').onclick = async () => {
@@ -191,7 +193,19 @@ document.getElementById('logout').onclick = async () => {
   show(authScreen);
 };
 
+let searchTimeout = null;
+searchEl.oninput = () => {
+  clearTimeout(searchTimeout);
+  const query = searchEl.value.trim();
+  if (!query) {
+    resultsEl.innerHTML = '<p class="hint">Введите ник или email, чтобы найти человека</p>';
+    return;
+  }
+  searchTimeout = setTimeout(() => loadUsers(query), 300);
+};
+
 async function loadUsers(query) {
+  if (!query) return;
   const { data, error } = await supabase
     .from('profiles')
     .select('id,email,display_name,username')
@@ -200,7 +214,10 @@ async function loadUsers(query) {
   if (error) { resultsEl.innerHTML = '<p style="color:#f85149">Ошибка: ' + error.message + '</p>'; return; }
   resultsEl.innerHTML = '';
   const list = (data || []).filter(u => u.id !== currentUser.id);
-  if (list.length === 0) { resultsEl.innerHTML = '<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>'; return; }
+  if (list.length === 0) {
+    resultsEl.innerHTML = '<p class="hint">Пользователи не найдены</p>';
+    return;
+  }
   list.forEach(u => {
     const div = document.createElement('div');
     div.className = 'user-row';
@@ -210,7 +227,6 @@ async function loadUsers(query) {
     resultsEl.appendChild(div);
   });
 }
-searchEl.oninput = () => loadUsers(searchEl.value.trim());
 
 async function openOrCreateChat(other) {
   const { data: convId, error } = await supabase.rpc('get_or_create_dm', { other_user: other.id });
@@ -337,7 +353,7 @@ async function uploadMedia(file) {
   await loadMessages();
 }
 
-// ==== ГОЛОСОВЫЕ (MP4/M4A для iPhone) ====
+// ==== ГОЛОСОВЫЕ ====
 micBtn.onclick = async () => {
   if (isRecording) {
     stopRecording();
@@ -345,17 +361,15 @@ micBtn.onclick = async () => {
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    // iPhone Safari записывает audio/mp4, Android/Chrome — audio/webm
     const mime = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
     mediaRecorder = new MediaRecorder(stream, { mimeType: mime });
     recordedChunks = [];
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
-      const isMp4 = mime === 'audio/mp4';
       const blob = new Blob(recordedChunks, { type: mime });
       if (blob.size > 0) {
-        const ext = isMp4 ? 'm4a' : 'webm';
+        const ext = mime === 'audio/mp4' ? 'm4a' : 'webm';
         await uploadMedia(new File([blob], `voice-${Date.now()}.${ext}`, { type: mime }));
       }
     };
@@ -377,13 +391,13 @@ function stopRecording() {
   micBtn.textContent = '🎤';
 }
 
-// Автовход
+// Автовход при открытии
 const { data: { session } } = await supabase.auth.getSession();
 if (session) {
   currentUser = session.user;
   show(appScreen);
   await loadProfile();
-  loadUsers('');
+  resultsEl.innerHTML = '<p class="hint">Введите ник или email, чтобы найти человека</p>';
 }
 </script>
 </body>
