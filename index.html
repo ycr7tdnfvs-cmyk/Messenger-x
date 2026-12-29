@@ -2,30 +2,39 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Messenger X</title>
 <style>
-body{background:#0d1117;color:#fff;font-family:-apple-system,sans-serif;margin:0;padding:0}
-#auth,#app{min-height:100vh}
-#auth{display:flex;flex-direction:column;justify-content:center;padding:20px}
-.card{max-width:400px;margin:0 auto;background:#161b22;padding:20px;border-radius:16px;width:100%}
-input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
-input{background:#0d1117;color:#fff;border:1px solid #30363d}
-button{background:#238636;color:#fff;font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,sans-serif}
+body{background:#0d1117;color:#fff;min-height:100vh;overflow-x:hidden}
+.screen{min-height:100vh;display:none;flex-direction:column}
+.screen.active{display:flex}
+.card{max-width:400px;margin:40px auto;background:#161b22;padding:20px;border-radius:16px;width:100%}
+input,button{padding:12px;border-radius:10px;border:none;font-size:16px}
+input{width:100%;background:#0d1117;color:#fff;border:1px solid #30363d;margin-bottom:8px}
+button{background:#238636;color:#fff;font-weight:600;width:100%;margin-top:6px}
 .gray{background:#30363d}
-.top{display:flex;justify-content:space-between;align-items:center;padding:14px;background:#161b22;border-bottom:1px solid #30363d}
+.top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#161b22;border-bottom:1px solid #30363d}
 .title{font-size:18px;font-weight:600;color:#58a6ff}
 .small{width:auto;padding:8px 14px;font-size:14px;background:#30363d}
-.content{padding:16px}
+.content{flex:1;padding:16px;overflow-y:auto}
 .user-row{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#161b22;border-radius:10px;margin-top:8px;cursor:pointer}
 .user-row:active{background:#1f2937}
 #status{text-align:center;color:#8b949e;margin-top:10px;font-size:14px}
+#chatScreen .messages{flex:1;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:80%;padding:8px 12px;border-radius:14px;font-size:15px;word-wrap:break-word}
+.msg.me{align-self:flex-end;background:#238636}
+.msg.other{align-self:flex-start;background:#30363d}
+.msg-time{font-size:11px;opacity:.7;margin-top:4px;display:block;text-align:right}
+.chat-input{display:flex;gap:8px;padding:10px;background:#161b22;border-top:1px solid #30363d}
+.chat-input input{flex:1;margin:0}
+.chat-input button{width:auto;padding:12px 18px}
 </style>
 </head>
 <body>
 
-<div id="auth">
-  <h2 style="text-align:center;color:#58a6ff;margin-bottom:20px">Messenger X</h2>
+<div id="authScreen" class="screen active">
+  <h2 style="text-align:center;color:#58a6ff;margin-top:60px">Messenger X</h2>
   <div class="card">
     <input id="email" type="email" placeholder="Email">
     <input id="password" type="password" placeholder="Пароль (мин. 6 символов)">
@@ -35,7 +44,7 @@ button{background:#238636;color:#fff;font-weight:600}
   </div>
 </div>
 
-<div id="app" style="display:none">
+<div id="appScreen" class="screen">
   <div class="top">
     <div class="title">Messenger X</div>
     <button id="logout" class="small">Выйти</button>
@@ -47,16 +56,42 @@ button{background:#238636;color:#fff;font-weight:600}
   </div>
 </div>
 
+<div id="chatScreen" class="screen">
+  <div class="top">
+    <button id="back" class="small">← Назад</button>
+    <div class="title" id="chatTitle" style="font-size:16px">Чат</div>
+    <div style="width:70px"></div>
+  </div>
+  <div class="messages" id="messages"></div>
+  <div class="chat-input">
+    <input id="msgInput" placeholder="Сообщение..." />
+    <button id="sendBtn">➤</button>
+  </div>
+</div>
+
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const supabase = createClient('https://tktunumocqkfjygxtjzc.supabase.co','sb_publishable_NqY_fOmWM_xA4aIH6dOH-A_50xLbRcY');
 
-const auth=document.getElementById('auth'),app=document.getElementById('app');
-const email=document.getElementById('email'),pass=document.getElementById('password');
-const status=document.getElementById('status'),userEmail=document.getElementById('userEmail');
-const search=document.getElementById('search'),results=document.getElementById('results');
+const authScreen=document.getElementById('authScreen');
+const appScreen=document.getElementById('appScreen');
+const chatScreen=document.getElementById('chatScreen');
+const email=document.getElementById('email');
+const pass=document.getElementById('password');
+const status=document.getElementById('status');
+const userEmail=document.getElementById('userEmail');
+const search=document.getElementById('search');
+const results=document.getElementById('results');
+const messagesEl=document.getElementById('messages');
+const msgInput=document.getElementById('msgInput');
+const chatTitle=document.getElementById('chatTitle');
 
-function showApp(u){auth.style.display='none';app.style.display='block';userEmail.textContent=u.email;loadUsers('')}
+let currentUser=null, currentConvId=null, currentChannel=null;
+
+function show(screen){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  screen.classList.add('active');
+}
 
 document.getElementById('signup').onclick=async()=>{
   const {error}=await supabase.auth.signUp({email:email.value,password:pass.value});
@@ -64,29 +99,97 @@ document.getElementById('signup').onclick=async()=>{
 };
 document.getElementById('login').onclick=async()=>{
   const {data,error}=await supabase.auth.signInWithPassword({email:email.value,password:pass.value});
-  if(error)status.textContent='Ошибка: '+error.message;else showApp(data.user);
+  if(error){status.textContent='Ошибка: '+error.message;return;}
+  currentUser=data.user;
+  show(appScreen);
+  userEmail.textContent=currentUser.email;
+  loadUsers('');
 };
 document.getElementById('logout').onclick=async()=>{
-  await supabase.auth.signOut();auth.style.display='flex';app.style.display='none';
+  if(currentChannel) currentChannel.unsubscribe();
+  await supabase.auth.signOut();
+  currentUser=null; currentConvId=null;
+  show(authScreen);
 };
 
 async function loadUsers(query){
   const {data,error}=await supabase.from('profiles').select('id,email,display_name').or(`email.ilike.%${query}%,display_name.ilike.%${query}%`).limit(20);
-  if(error){results.innerHTML='<p style="color:#f85149">Ошибка поиска: '+error.message+'</p>';return;}
-  if(!data||data.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
+  if(error){results.innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
   results.innerHTML='';
-  data.forEach(u=>{
+  if(!data||data.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
+  data.filter(u=>u.id!==currentUser.id).forEach(u=>{
     const div=document.createElement('div');
     div.className='user-row';
     div.innerHTML='<div><div style="font-weight:600">'+(u.display_name||u.email)+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
+    div.onclick=()=>openOrCreateChat(u);
     results.appendChild(div);
   });
 }
-
 search.oninput=()=>loadUsers(search.value.trim());
 
+async function openOrCreateChat(other){
+  const {data:existing, error}=await supabase.rpc('get_or_create_dm',{other_user:other.id});
+  if(error||!existing){alert('Не удалось создать чат: '+(error?error.message:'unknown'));return;}
+  currentConvId=existing;
+  chatTitle.textContent=other.display_name||other.email;
+  show(chatScreen);
+  await loadMessages();
+  subscribeRealtime();
+}
+
+async function loadMessages(){
+  const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',currentConvId).order('created_at');
+  messagesEl.innerHTML='';
+  if(error){messagesEl.innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
+  data.forEach(m=>renderMessage(m));
+  messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+
+function renderMessage(m){
+  const div=document.createElement('div');
+  div.className='msg '+(m.sender_id===currentUser.id?'me':'other');
+  const time=new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  div.innerHTML=m.content+'<span class="msg-time">'+time+'</span>';
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+
+function subscribeRealtime(){
+  if(currentChannel) currentChannel.unsubscribe();
+  currentChannel=supabase.channel('room:'+currentConvId)
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+currentConvId},payload=>{
+      renderMessage(payload.new);
+    })
+    .subscribe();
+}
+
+document.getElementById('sendBtn').onclick=async()=>{
+  const text=msgInput.value.trim();
+  if(!text) return;
+  msgInput.value='';
+  const {error}=await supabase.from('messages').insert({
+    conversation_id:currentConvId,
+    sender_id:currentUser.id,
+    content:text,
+    message_type:'text'
+  });
+  if(error) alert('Ошибка отправки: '+error.message);
+};
+msgInput.addEventListener('keydown',e=>{if(e.key==='Enter') document.getElementById('sendBtn').click();});
+
+document.getElementById('back').onclick=()=>{
+  if(currentChannel) currentChannel.unsubscribe();
+  currentConvId=null;
+  show(appScreen);
+};
+
 const {data:{session}}=await supabase.auth.getSession();
-if(session)showApp(session.user);
+if(session){
+  currentUser=session.user;
+  show(appScreen);
+  userEmail.textContent=currentUser.email;
+  loadUsers('');
+}
 </script>
 </body>
 </html>
