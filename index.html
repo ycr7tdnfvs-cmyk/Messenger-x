@@ -5,59 +5,88 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Messenger X</title>
 <style>
-body{background:#0d1117;color:#fff;font-family:sans-serif;margin:0;padding:20px}
-.card{max-width:400px;margin:40px auto;background:#161b22;padding:20px;border-radius:16px}
+body{background:#0d1117;color:#fff;font-family:-apple-system,sans-serif;margin:0;padding:0}
+#auth,#app{min-height:100vh}
+#auth{display:flex;flex-direction:column;justify-content:center;padding:20px}
+.card{max-width:400px;margin:0 auto;background:#161b22;padding:20px;border-radius:16px;width:100%}
 input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
 input{background:#0d1117;color:#fff;border:1px solid #30363d}
 button{background:#238636;color:#fff;font-weight:600}
-#app{display:none}
-#status{text-align:center;color:#8b949e;margin-top:10px}
-.top{display:flex;justify-content:space-between;align-items:center;padding:10px;background:#161b22}
+.gray{background:#30363d}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px;background:#161b22;border-bottom:1px solid #30363d}
+.title{font-size:18px;font-weight:600;color:#58a6ff}
+.small{width:auto;padding:8px 14px;font-size:14px;background:#30363d}
+.content{padding:16px}
+.user-row{display:flex;justify-content:space-between;align-items:center;padding:12px;background:#161b22;border-radius:10px;margin-top:8px;cursor:pointer}
+.user-row:active{background:#1f2937}
+#status{text-align:center;color:#8b949e;margin-top:10px;font-size:14px}
 </style>
 </head>
 <body>
+
 <div id="auth">
-<h2 style="text-align:center;color:#58a6ff">Messenger X</h2>
-<div class="card">
-<input id="email" type="email" placeholder="Email">
-<input id="password" type="password" placeholder="Пароль">
-<button id="signup">Зарегистрироваться</button>
-<button id="login" style="background:#30363d">Войти</button>
-<div id="status"></div>
-</div>
+  <h2 style="text-align:center;color:#58a6ff;margin-bottom:20px">Messenger X</h2>
+  <div class="card">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Пароль (мин. 6 символов)">
+    <button id="signup">Зарегистрироваться</button>
+    <button id="login" class="gray">Войти</button>
+    <div id="status"></div>
+  </div>
 </div>
 
-<div id="app">
-<div class="top">
-<b style="color:#58a6ff">Messenger X</b>
-<button id="logout" style="width:auto;padding:6px 12px;background:#30363d">Выйти</button>
-</div>
-<p style="padding:20px">Вы вошли как: <b id="userEmail"></b></p>
+<div id="app" style="display:none">
+  <div class="top">
+    <div class="title">Messenger X</div>
+    <button id="logout" class="small">Выйти</button>
+  </div>
+  <div class="content">
+    <p style="color:#8b949e;font-size:14px">Вы вошли как: <strong id="userEmail" style="color:#fff"></strong></p>
+    <input id="search" placeholder="Поиск по email..." style="margin-top:16px">
+    <div id="results"></div>
+  </div>
 </div>
 
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const supabase = createClient('https://tktunumocqkfjygxtjzc.supabase.co','sb_publishable_NqY_fOmWM_xA4aIH6dOH-A_50xLbRcY');
 
-const auth = document.getElementById('auth'), app = document.getElementById('app');
-const email = document.getElementById('email'), pass = document.getElementById('password');
-const status = document.getElementById('status'), userEmail = document.getElementById('userEmail');
+const auth=document.getElementById('auth'),app=document.getElementById('app');
+const email=document.getElementById('email'),pass=document.getElementById('password');
+const status=document.getElementById('status'),userEmail=document.getElementById('userEmail');
+const search=document.getElementById('search'),results=document.getElementById('results');
 
-function showApp(user){auth.style.display='none';app.style.display='block';userEmail.textContent=user.email}
+function showApp(u){auth.style.display='none';app.style.display='block';userEmail.textContent=u.email;loadUsers('')}
 
-document.getElementById('signup').onclick = async () => {
-  const {error} = await supabase.auth.signUp({email:email.value,password:pass.value});
-  status.textContent = error ? 'Ошибка: '+error.message : 'Проверь почту';
+document.getElementById('signup').onclick=async()=>{
+  const {error}=await supabase.auth.signUp({email:email.value,password:pass.value});
+  status.textContent=error?'Ошибка: '+error.message:'Готово! Проверь почту.';
 };
-document.getElementById('login').onclick = async () => {
-  const {data,error} = await supabase.auth.signInWithPassword({email:email.value,password:pass.value});
-  if(error) status.textContent = 'Ошибка: '+error.message; else showApp(data.user);
+document.getElementById('login').onclick=async()=>{
+  const {data,error}=await supabase.auth.signInWithPassword({email:email.value,password:pass.value});
+  if(error)status.textContent='Ошибка: '+error.message;else showApp(data.user);
 };
-document.getElementById('logout').onclick = async () => {
-  await supabase.auth.signOut(); auth.style.display='block'; app.style.display='none';
+document.getElementById('logout').onclick=async()=>{
+  await supabase.auth.signOut();auth.style.display='flex';app.style.display='none';
 };
-const {data:{session}} = await supabase.auth.getSession();
-if(session) showApp(session.user);
+
+async function loadUsers(query){
+  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username').ilike('email','%'+query+'%').limit(20);
+  if(error){results.innerHTML='<p style="color:#f85149">Ошибка поиска: '+error.message+'</p>';return;}
+  if(!data||data.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
+  results.innerHTML='';
+  data.forEach(u=>{
+    const div=document.createElement('div');
+    div.className='user-row';
+    div.innerHTML='<div><div style="font-weight:600">'+(u.display_name||u.username||u.email)+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
+    results.appendChild(div);
+  });
+}
+
+search.oninput=()=>loadUsers(search.value.trim());
+
+const {data:{session}}=await supabase.auth.getSession();
+if(session)showApp(session.user);
 </script>
 </body>
 </html>
