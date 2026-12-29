@@ -42,7 +42,7 @@
   .public-desc { font-size: 13px; color: #8b949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
   .join-btn { width: auto; padding: 8px 14px; font-size: 14px; background: #238636; margin: 0; }
   #chatScreen .messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
-  .msg { max-width: 80%; padding: 8px 12px; border-radius: 14px; font-size: 15px; word-wrap: break-word; }
+  .msg { max-width: 80%; padding: 8px 12px; border-radius: 14px; font-size: 15px; word-wrap: break-word; position: relative; }
   .msg.me { align-self: flex-end; background: #238636; }
   .msg.other { align-self: flex-start; background: #30363d; }
   .msg-time { font-size: 11px; opacity: 0.7; margin-top: 4px; display: block; text-align: right; }
@@ -63,6 +63,7 @@
   .chat-header-avatar { width: 38px; height: 38px; border-radius: 50%; background: #30363d; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 600; color: #58a6ff; flex-shrink: 0; font-size: 16px; }
   .chat-header-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .chat-header-name { font-size: 16px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .msg-del-btn { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #da3633; color: #fff; font-size: 12px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; line-height: 1; }
 </style>
 </head>
 <body>
@@ -253,9 +254,10 @@ let mediaRecorder=null,recordedChunks=[],isRecording=false;
 let editingUserId=null, editingAvatarUrl=null;
 let currentChatMeta=null;
 let groupAvatarUrl=null;
+let isAdmin=false;
 
 function show(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));s.classList.add('active');}
-function badgeHtml(isAdmin){return isAdmin?'<span class="admin-badge">👑 Главный админ</span>':'';}
+function badgeHtml(a){return a?'<span class="admin-badge">👑 Главный админ</span>':'';}
 
 async function loadProfile(){
   const {data}=await supabase.from('profiles').select('*').eq('id',currentUser.id).single();
@@ -308,8 +310,8 @@ $('logout').onclick=async()=>{
 
 async function checkAdmin(){
   const {data}=await supabase.rpc('is_admin');
-  if(data===true){$('adminBtn').style.display='inline-block';}
-  else {$('adminBtn').style.display='none';}
+  isAdmin=data===true;
+  $('adminBtn').style.display=isAdmin?'inline-block':'none';
 }
 
 $('profileBtn').onclick=()=>{renderProfileScreen();$('profileStatus').textContent='';show(profileScreen);};
@@ -455,7 +457,7 @@ $('saveGroupBtn').onclick=async()=>{
   const {error}=await supabase.rpc('update_group_info',{conv_id:currentConvId,new_title:title,new_desc:desc,new_avatar:groupAvatarUrl||''});
   if(error){$('groupSettingsStatus').textContent='Ошибка: '+error.message;return;}
   $('groupSettingsStatus').textContent='Группа обновлена!';
-  $('chatTitle').innerHTML=title;
+  $('chatTitle').textContent=title;
   const av=$('chatHeaderAvatar');
   if(groupAvatarUrl){av.innerHTML=`<img src="${groupAvatarUrl}" alt="">`;}
   else{av.textContent=title[0].toUpperCase();}
@@ -591,14 +593,21 @@ $('loadChatsAdmin').onclick=async()=>{
 };
 
 $('loadMsgsAdmin').onclick=async()=>{
-  const {data,error}=await supabase.from('messages').select('id,content,message_type,created_at,sender_id,conversation_id').order('created_at',{ascending:false}).limit(50);
+  const {data,error}=await supabase.from('messages').select('id,content,message_type,created_at,sender_id,conversation_id,attachment_path').order('created_at',{ascending:false}).limit(50);
   if(error){$('adminMsgs').innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
-  $('adminMsgs').innerHTML=(data||[]).map(m=>`<div class="admin-row"><span style="color:#8b949e;font-size:12px">${new Date(m.created_at).toLocaleString()}</span><br>${m.message_type==='text'?m.content:'['+m.message_type+']'}<br><button class="small" onclick="deleteMessage('${m.id}')" style="margin-top:6px;background:#da3633">Удалить</button></div>`).join('')||'<p class="hint">Нет сообщений</p>';
+  $('adminMsgs').innerHTML=(data||[]).map(m=>`<div class="admin-row"><span style="color:#8b949e;font-size:12px">${new Date(m.created_at).toLocaleString()}</span><br>${m.message_type==='text'?m.content:'['+m.message_type+']'}<br><button class="small" onclick="deleteMessage('${m.id}','${m.attachment_path||''}','${m.conversation_id}')" style="margin-top:6px;background:#da3633">Удалить</button></div>`).join('')||'<p class="hint">Нет сообщений</p>';
 };
-window.deleteMessage=async(id)=>{
+
+window.deleteMessage=async(id,attachmentPath,convId)=>{
+  if(!isAdmin){alert('Только админ может удалять сообщения');return;}
+  if(attachmentPath){
+    const {error:fileErr}=await supabase.storage.from('media').remove([attachmentPath]);
+    if(fileErr){console.warn('Ошибка удаления файла:',fileErr.message);}
+  }
   const {error}=await supabase.from('messages').delete().eq('id',id);
   if(error){alert('Ошибка удаления: '+error.message);return;}
   $('loadMsgsAdmin').click();
+  if(currentConvId===convId) await loadMessages();
 };
 
 async function loadMessages(){
@@ -623,6 +632,12 @@ function renderMessage(m){
   }
   if(m.content)contentHtml+=`<div style="margin-top:4px">${m.content}</div>`;
   div.innerHTML=contentHtml+`<span class="msg-time">${time}</span>`;
+  if(isAdmin){
+    const delBtn=document.createElement('button');
+    delBtn.className='msg-del-btn';delBtn.textContent='✕';
+    delBtn.onclick=async(e)=>{e.stopPropagation();await window.deleteMessage(m.id,m.attachment_path||'',m.conversation_id);};
+    div.appendChild(delBtn);
+  }
   $('messages').appendChild(div);
   $('messages').scrollTop=$('messages').scrollHeight;
 }
