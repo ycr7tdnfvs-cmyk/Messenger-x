@@ -42,7 +42,7 @@ button{background:#238636;color:#fff;font-weight:600}
   </div>
   <div class="content">
     <p style="color:#8b949e;font-size:14px">Вы вошли как: <strong id="userEmail" style="color:#fff"></strong></p>
-    <input id="search" placeholder="Поиск по email..." style="margin-top:16px">
+    <input id="search" placeholder="Поиск по email или имени..." style="margin-top:16px">
     <div id="results"></div>
   </div>
 </div>
@@ -71,14 +71,14 @@ document.getElementById('logout').onclick=async()=>{
 };
 
 async function loadUsers(query){
-  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username').ilike('email','%'+query+'%').limit(20);
+  const {data,error}=await supabase.from('profiles').select('id,email,display_name').or(`email.ilike.%${query}%,display_name.ilike.%${query}%`).limit(20);
   if(error){results.innerHTML='<p style="color:#f85149">Ошибка поиска: '+error.message+'</p>';return;}
   if(!data||data.length===0){results.innerHTML='<p style="color:#8b949e;margin-top:16px">Пользователи не найдены</p>';return;}
   results.innerHTML='';
   data.forEach(u=>{
     const div=document.createElement('div');
     div.className='user-row';
-    div.innerHTML='<div><div style="font-weight:600">'+(u.display_name||u.username||u.email)+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
+    div.innerHTML='<div><div style="font-weight:600">'+(u.display_name||u.email)+'</div><div style="color:#8b949e;font-size:13px">'+u.email+'</div></div><div style="color:#58a6ff">→</div>';
     results.appendChild(div);
   });
 }
