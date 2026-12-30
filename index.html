@@ -62,23 +62,41 @@
   .chat-header-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .chat-header-name { font-size: 16px; font-weight: 600; color: #fff; }
   .msg-del-btn { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #da3633; color: #fff; font-size: 12px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; }
-  .short-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 10px; margin-bottom: 16px; position: relative; }
-  .short-video { width: 100%; max-height: 420px; border-radius: 10px; background: #000; }
-  .short-meta { font-size: 13px; color: #8b949e; margin-top: 8px; }
-  .short-caption { margin-top: 6px; font-size: 15px; }
-  .short-actions { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
-  .like-btn { width: auto; padding: 8px 12px; margin: 0; background: #30363d; font-size: 14px; }
-  .like-btn.liked { background: #da3633; }
-  .short-comments { margin-top: 12px; border-top: 1px solid #30363d; padding-top: 10px; }
+
+  /* Shorts YouTube-формат */
+  #shortsList { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .short-yt { width: 100%; max-width: 420px; aspect-ratio: 9/16; max-height: 80vh; background: #000; border-radius: 14px; overflow: hidden; position: relative; }
+  .short-yt video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+  .short-yt-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; background: linear-gradient(transparent, rgba(0,0,0,0.8)); display: flex; flex-direction: column; gap: 6px; }
+  .short-yt-caption { font-size: 14px; }
+  .short-yt-actions { display: flex; gap: 12px; align-items: center; margin-top: 4px; }
+  .yt-like { background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 20px; padding: 6px 12px; font-size: 14px; cursor: pointer; width: auto; }
+  .yt-like.liked { background: #da3633; }
+  .short-yt-comments { position: absolute; inset: auto 0 0 0; max-height: 50%; overflow-y: auto; padding: 12px; background: rgba(0,0,0,0.85); display: none; flex-direction: column; gap: 6px; }
+  .short-yt-comments.open { display: flex; }
+  .short-comment-btn { background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 20px; padding: 6px 12px; font-size: 14px; cursor: pointer; width: auto; }
   .comment-row { padding: 6px 0; border-bottom: 1px solid #21262d; font-size: 14px; }
   .comment-input { display: flex; gap: 6px; margin-top: 8px; }
   .comment-input input { flex: 1; margin: 0; }
   .comment-input button { width: auto; padding: 10px 14px; margin: 0; }
+
   .channel-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 12px; margin-bottom: 12px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
   .channel-card img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; }
   .channel-card .channel-info { flex: 1; }
   .channel-card .channel-title { font-weight: 600; font-size: 16px; }
   .channel-card .channel-desc { color: #8b949e; font-size: 13px; }
+
+  .video-call-container { position: fixed; inset: 0; background: #000; z-index: 999; display: none; flex-direction: column; }
+  .video-call-container.active { display: flex; }
+  .remote-video { flex: 1; width: 100%; object-fit: cover; background: #000; }
+  .local-video { position: absolute; right: 12px; top: 12px; width: 120px; height: 160px; border-radius: 10px; object-fit: cover; border: 2px solid #fff; background: #000; }
+  .call-controls { display: flex; justify-content: center; gap: 12px; padding: 16px; background: rgba(0,0,0,0.7); }
+  .call-btn { width: 60px; height: 60px; border-radius: 50%; border: none; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .call-end { background: #da3633; color: #fff; }
+  .call-mute { background: #30363d; color: #fff; }
+  .incoming-call { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #161b22; border: 1px solid #30363d; border-radius: 14px; padding: 16px; z-index: 1000; display: none; flex-direction: column; gap: 10px; width: 320px; }
+  .incoming-call.active { display: flex; }
+  .incoming-call-btns { display: flex; gap: 10px; }
 </style>
 </head>
 <body>
@@ -111,11 +129,7 @@
     </div>
   </div>
   <div class="content">
-    <p style="color:#8b949e;font-size:14px;margin-bottom:12px">
-      Вы вошли как: <strong id="userNick"></strong>
-      <span id="myAdminBadge"></span>
-      <span id="userEmail" class="nickline"></span>
-    </p>
+    <p style="color:#8b949e;font-size:14px;margin-bottom:12px">Вы вошли как: <strong id="userNick"></strong> <span id="myAdminBadge"></span> <span id="userEmail" class="nickline"></span></p>
     <div id="chatsList"></div>
   </div>
 </div>
@@ -130,7 +144,7 @@
     <input type="file" id="shortFileInput" accept="video/*" class="hidden-input">
     <button id="pickShortVideoBtn" class="small" style="width:100%;margin-bottom:8px;background:#30363d">📹 Выбрать видео</button>
     <div id="shortFileName" class="hint" style="margin-top:0;margin-bottom:8px">Видео не выбрано</div>
-    <input id="shortCaption" placeholder="Подпись к видео (необязательно)">
+    <input id="shortCaption" placeholder="Подпись к видео">
     <button id="uploadShortBtn">Загрузить видео</button>
     <div id="shortUploadStatus" class="hint"></div>
     <div id="shortsList" style="margin-top:16px"></div>
@@ -324,7 +338,10 @@
       <div class="chat-header-avatar" id="chatHeaderAvatar">?</div>
       <div class="chat-header-name" id="chatTitle">Чат</div>
     </div>
-    <div style="width:70px"></div>
+    <div style="display:flex;gap:6px">
+      <button id="voiceCallBtn" class="small">📞</button>
+      <button id="videoCallBtn" class="small">🎥</button>
+    </div>
   </div>
   <div class="messages" id="messages"></div>
   <div class="chat-input">
@@ -333,6 +350,24 @@
     <input id="msgInput" placeholder="Сообщение..." autocomplete="off">
     <button id="micBtn" class="icon-btn">🎤</button>
     <button id="sendBtn" class="send-btn">➤</button>
+  </div>
+</div>
+
+<div id="videoCallScreen" class="video-call-container">
+  <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+  <video id="localVideo" class="local-video" autoplay playsinline muted></video>
+  <div class="call-controls">
+    <button id="muteBtn" class="call-btn call-mute">🎤</button>
+    <button id="endCallBtn" class="call-btn call-end">✕</button>
+  </div>
+</div>
+
+<div id="incomingCall" class="incoming-call">
+  <div style="font-weight:600">Входящий звонок</div>
+  <div id="incomingCallFrom"></div>
+  <div class="incoming-call-btns">
+    <button id="acceptCallBtn">Принять</button>
+    <button id="declineCallBtn" style="background:#da3633">Отклонить</button>
   </div>
 </div>
 
@@ -353,6 +388,9 @@ let mediaRecorder=null,recordedChunks=[],isRecording=false;
 let editingUserId=null, editingAvatarUrl=null, editingUserData=null;
 let currentChatMeta=null, groupAvatarUrl=null, isAdmin=false;
 let currentChannelId=null, channelAvatarUrl=null, postImagePath=null;
+
+// Звонки
+let peerConnection=null, localStream=null, remoteStream=null, callId=null, callChannel=null, incomingCallData=null, isCaller=false, pendingCandidates=[];
 
 function show(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));s.classList.add('active');}
 function badgeHtml(a,isScam,isBanned){let h=''; if(a)h+='<span class="admin-badge">👑 Главный админ</span>'; if(isScam)h+='<span class="scam-badge">⚠️ СКАМ</span>'; if(isBanned)h+='<span class="ban-badge">🚫 Забанен</span>'; return h;}
@@ -386,48 +424,39 @@ $('login').onclick=async()=>{
   currentUser=data.user;
   const {data:prof}=await supabase.from('profiles').select('is_banned').eq('id',currentUser.id).single();
   if(prof&&prof.is_banned){$('status').textContent='Ваш аккаунт забанен администратором.';await supabase.auth.signOut();return;}
-  show(appScreen); await loadProfile(); await checkAdmin(); await loadChats();
+  show(appScreen); await loadProfile(); await checkAdmin(); await loadChats(); listenIncomingCalls();
 };
 $('logout').onclick=async()=>{if(currentChannel)currentChannel.unsubscribe(); await supabase.auth.signOut(); currentUser=null; show(authScreen);};
 async function checkAdmin(){const {data}=await supabase.rpc('is_admin'); isAdmin=data===true; $('adminBtn').style.display=isAdmin?'inline-block':'none';}
 $('profileBtn').onclick=()=>{renderProfileScreen();show(profileScreen);};
 $('backFromProfile').onclick=()=>show(appScreen);
 
-// ПРОФИЛЬ: аватарка + ник
+// Профиль
 $('changeAvatarBtn').onclick=()=>$('avatarInput').click();
 $('avatarInput').onchange=async()=>{
-  const file=$('avatarInput').files[0]; if(!file)return;
-  $('avatarInput').value='';
-  $('profileStatus').textContent='Загрузка аватарки...';
-  const ext=file.name.split('.').pop()||'jpg';
-  const path=`avatars/${currentUser.id}-${Date.now()}.${ext}`;
+  const file=$('avatarInput').files[0]; if(!file)return; $('avatarInput').value='';
+  $('profileStatus').textContent='Загрузка...';
+  const ext=file.name.split('.').pop()||'jpg'; const path=`avatars/${currentUser.id}-${Date.now()}.${ext}`;
   const {error:upErr}=await supabase.storage.from('media').upload(path,file,{upsert:true});
-  if(upErr){$('profileStatus').textContent='Ошибка загрузки: '+upErr.message;return;}
+  if(upErr){$('profileStatus').textContent='Ошибка: '+upErr.message;return;}
   const {data}=supabase.storage.from('media').getPublicUrl(path);
-  const avatarUrl=data.publicUrl;
-  const {error:updErr}=await supabase.from('profiles').update({avatar_url:avatarUrl}).eq('id',currentUser.id);
-  if(updErr){$('profileStatus').textContent='Ошибка сохранения: '+updErr.message;return;}
-  await loadProfile();
-  $('profileStatus').textContent='Аватарка обновлена!';
+  const {error:updErr}=await supabase.from('profiles').update({avatar_url:data.publicUrl}).eq('id',currentUser.id);
+  if(updErr){$('profileStatus').textContent='Ошибка: '+updErr.message;return;}
+  await loadProfile(); $('profileStatus').textContent='Аватарка обновлена!';
 };
 $('saveProfileBtn').onclick=async()=>{
-  const nick=$('profileNick').value.trim();
-  if(!nick){$('profileStatus').textContent='Введите ник';return;}
-  $('profileStatus').textContent='Сохранение...';
-  const {error}=await supabase.from('profiles').update({display_name:nick,username:nick.toLowerCase()}).eq('id',currentUser.id);
-  if(error){$('profileStatus').textContent='Ошибка: '+error.message;return;}
-  await loadProfile();
-  $('profileStatus').textContent='Профиль сохранён!';
+  const nick=$('profileNick').value.trim(); if(!nick)return;
+  await supabase.from('profiles').update({display_name:nick,username:nick.toLowerCase()}).eq('id',currentUser.id);
+  await loadProfile(); $('profileStatus').textContent='Профиль сохранён!';
 };
 
-// CHATS
+// Чаты
 async function loadChats(){
   $('chatsList').innerHTML='<p class="hint">Загрузка...</p>';
   const {data:memberships,error}=await supabase.from('conversation_members').select('conversation_id, conversations(id, is_group, title, created_at, avatar_url)').eq('user_id',currentUser.id);
   if(error){$('chatsList').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
   $('chatsList').innerHTML='';
-  if(!memberships||memberships.length===0){$('chatsList').innerHTML='<p class="hint">Нет чатов</p>';return;}
-  for(const m of memberships){
+  for(const m of memberships||[]){
     const conv=m.conversations; if(!conv)continue;
     let otherName=conv.title||'Чат', otherAvatar=conv.avatar_url||null, otherProfile=null;
     if(!conv.is_group){
@@ -435,8 +464,8 @@ async function loadChats(){
       if(others&&others[0]&&others[0].profiles){const p=others[0].profiles; otherName=p.display_name||p.username||p.email; otherAvatar=p.avatar_url||null; otherProfile=p;}
     }
     const {data:lastMsgs}=await supabase.from('messages').select('content, message_type, created_at').eq('conversation_id',conv.id).order('created_at',{ascending:false}).limit(1);
-    let preview='Нет сообщений', lastTime=conv.created_at||'';
-    if(lastMsgs&&lastMsgs[0]){const m0=lastMsgs[0]; preview=m0.message_type==='image'?'📷 Фото':m0.message_type==='video'?'🎥 Видео':m0.message_type==='audio'?'🎤 Голосовое':(m0.content||''); lastTime=m0.created_at;}
+    let preview='Нет сообщений';
+    if(lastMsgs&&lastMsgs[0]){const m0=lastMsgs[0]; preview=m0.message_type==='image'?'📷 Фото':m0.message_type==='video'?'🎥 Видео':m0.message_type==='audio'?'🎤 Голос':(m0.content||'');}
     const div=document.createElement('div'); div.className='chat-row';
     const avatarHtml=otherAvatar?`<img src="${otherAvatar}">`:(otherName||'?').slice(0,1).toUpperCase();
     const badges=otherProfile?badgeHtml(otherProfile.is_admin,otherProfile.is_scam,otherProfile.is_banned):'';
@@ -453,115 +482,18 @@ function openChat(convId,title,avatarUrl,isGroup,otherProfile){
   show(chatScreen); loadMessages(); subscribeRealtime();
 }
 
-$('chatHeader').onclick=async()=>{
-  if(!currentChatMeta)return;
-  if(currentChatMeta.isGroup){
-    const {data:conv}=await supabase.from('conversations').select('id,title,description,avatar_url').eq('id',currentConvId).single();
-    groupAvatarUrl=(conv&&conv.avatar_url)||''; $('groupTitleInput').value=(conv&&conv.title)||''; $('groupDescInput').value=(conv&&conv.description)||'';
-    const av=$('groupAvatar'); if(groupAvatarUrl)av.innerHTML=`<img src="${groupAvatarUrl}">`; else av.textContent=((conv&&conv.title)||'?')[0].toUpperCase();
-    show(groupSettingsScreen);
-  } else {
-    const p=currentChatMeta.otherProfile; if(!p)return;
-    const av=$('otherProfileAvatar'); if(p.avatar_url)av.innerHTML=`<img src="${p.avatar_url}">`; else av.textContent=(p.display_name||p.username||'?')[0].toUpperCase();
-    $('otherProfileAdminBadge').innerHTML=badgeHtml(p.is_admin,p.is_scam,p.is_banned);
-    $('otherProfileNick').textContent=p.display_name||p.username||'Без ника'; $('otherProfileEmail').textContent=p.email||'';
-    show(otherProfileScreen);
-  }
-};
-$('backFromOtherProfile').onclick=()=>show(chatScreen);
-$('backFromGroupSettings').onclick=()=>show(chatScreen);
-
-$('changeGroupAvatarBtn').onclick=()=>$('groupAvatarInput').click();
-$('groupAvatarInput').onchange=async()=>{
-  const file=$('groupAvatarInput').files[0]; if(!file)return; $('groupAvatarInput').value='';
-  const ext=file.name.split('.').pop()||'jpg'; const path=`group_avatars/${currentConvId}-${Date.now()}.${ext}`;
-  const {error}=await supabase.storage.from('media').upload(path,file,{upsert:true}); if(error){alert(error.message);return;}
-  const {data}=supabase.storage.from('media').getPublicUrl(path); groupAvatarUrl=data.publicUrl;
-  $('groupAvatar').innerHTML=`<img src="${groupAvatarUrl}">`;
-};
-$('saveGroupBtn').onclick=async()=>{
-  const title=$('groupTitleInput').value.trim(); if(!title)return;
-  const desc=$('groupDescInput').value.trim();
-  const {error}=await supabase.rpc('update_group_info',{conv_id:currentConvId,new_title:title,new_desc:desc,new_avatar:groupAvatarUrl||''});
-  if(error){alert(error.message);return;} $('chatTitle').textContent=title;
-};
-
-$('newChatBtn').onclick=()=>{$('search').value='';$('results').innerHTML='';show(searchScreen);};
-$('backFromSearch').onclick=()=>show(appScreen);
-let searchTimeout=null;
-$('search').oninput=()=>{clearTimeout(searchTimeout); const q=$('search').value.trim(); if(!q)return; searchTimeout=setTimeout(()=>loadUsers(q),300);};
-async function loadUsers(query){
-  const {data,error}=await supabase.from('profiles').select('id,email,display_name,username,avatar_url,is_admin,is_scam,is_banned').or(`email.ilike.%${query}%,display_name.ilike.%${query}%,username.ilike.%${query}%`).limit(30);
-  if(error){$('results').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
-  $('results').innerHTML='';
-  (data||[]).filter(u=>u.id!==currentUser.id).forEach(u=>{
-    const div=document.createElement('div'); div.className='user-row';
-    const name=u.display_name||u.username||u.email;
-    const av=u.avatar_url?`<img src="${u.avatar_url}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;margin-right:10px">`:'';
-    div.innerHTML=`<div style="display:flex;align-items:center;flex:1">${av}<div><div style="font-weight:600">${name} ${badgeHtml(u.is_admin,u.is_scam,u.is_banned)}</div><div style="color:#8b949e;font-size:13px">${u.email||''}</div></div></div><div>→</div>`;
-    div.onclick=()=>createOrOpenDM(u); $('results').appendChild(div);
-  });
-}
-async function createOrOpenDM(other){
-  const {data:convId,error}=await supabase.rpc('get_or_create_dm',{other_user:other.id});
-  if(error||!convId){alert(error?error.message:'Ошибка');return;}
-  openChat(convId,other.display_name||other.username||'Чат',other.avatar_url,false,other);
-}
-
-$('allUsersBtn').onclick=()=>{$('allUsersSearch').value='';loadAllUsers('');show(allUsersScreen);};
-$('backFromAllUsers').onclick=()=>show(appScreen);
-let allUsersTimeout=null;
-$('allUsersSearch').oninput=()=>{clearTimeout(allUsersTimeout); allUsersTimeout=setTimeout(()=>loadAllUsers($('allUsersSearch').value.trim()),300);};
-async function loadAllUsers(query){
-  let q=supabase.from('profiles').select('id,email,display_name,username,avatar_url,is_admin,is_scam,is_banned').order('display_name',{ascending:true}).limit(200);
-  if(query)q=q.or(`email.ilike.%${query}%,display_name.ilike.%${query}%,username.ilike.%${query}%`);
-  const {data,error}=await q;
-  if(error){$('allUsersList').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
-  $('allUsersList').innerHTML='';
-  (data||[]).filter(u=>u.id!==currentUser.id).forEach(u=>{
-    const div=document.createElement('div'); div.className='user-row';
-    const name=u.display_name||u.username||u.email;
-    const av=u.avatar_url?`<img src="${u.avatar_url}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;margin-right:10px">`:'';
-    div.innerHTML=`<div style="display:flex;align-items:center;flex:1">${av}<div><div style="font-weight:600">${name} ${badgeHtml(u.is_admin,u.is_scam,u.is_banned)}</div><div style="color:#8b949e;font-size:13px">${u.email||''}</div></div></div><div>→</div>`;
-    div.onclick=()=>createOrOpenDM(u); $('allUsersList').appendChild(div);
-  });
-}
-
-$('newPublicBtn').onclick=()=>{$('pubTitle').value='';$('pubDesc').value='';show(createPublicScreen);};
-$('backFromCreate').onclick=()=>show(appScreen);
-$('createPublicBtn').onclick=async()=>{
-  const title=$('pubTitle').value.trim(); if(!title)return;
-  const {error}=await supabase.rpc('create_public_chat',{chat_title:title,chat_desc:$('pubDesc').value.trim()});
-  if(error){alert(error.message);return;} await loadChats(); show(appScreen);
-};
-$('publicListBtn').onclick=()=>{loadPublicChats('');show(publicListScreen);};
-$('backFromPublicList').onclick=()=>show(appScreen);
-async function loadPublicChats(query){
-  const {data,error}=await supabase.from('conversations').select('id,title,description,is_public,created_by,avatar_url').eq('is_public',true).ilike('title','%'+(query||'')+'%').limit(50);
-  if(error){$('publicList').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
-  $('publicList').innerHTML='';
-  for(const c of data||[]){
-    const div=document.createElement('div'); div.className='public-row';
-    div.innerHTML=`<div class="public-info"><div class="public-name">${c.title||'Чат'}</div><div class="public-desc">${c.description||''}</div></div>`;
-    const btn=document.createElement('button'); btn.className='join-btn'; btn.textContent='Открыть';
-    btn.onclick=()=>openChat(c.id,c.title||'Чат',c.avatar_url,true,null);
-    div.appendChild(btn); $('publicList').appendChild(div);
-  }
-}
-
-// SHORTS
+// Shorts YouTube-формат
 $('shortsBtn').onclick=()=>{show(shortsScreen);loadShorts();};
 $('backFromShorts').onclick=()=>show(appScreen);
 $('pickShortVideoBtn').onclick=()=>$('shortFileInput').click();
 $('shortFileInput').onchange=()=>{const f=$('shortFileInput').files[0]; $('shortFileName').textContent=f?('Выбрано: '+f.name):'Видео не выбрано';};
 $('uploadShortBtn').onclick=async()=>{
   const file=$('shortFileInput').files[0]; if(!file){$('shortUploadStatus').textContent='Сначала выберите видео';return;}
-  $('shortUploadStatus').textContent='Загрузка видео...';
+  $('shortUploadStatus').textContent='Загрузка...';
   const ext=file.name.split('.').pop()||'mp4'; const path=`shorts/${currentUser.id}-${Date.now()}.${ext}`;
   const {error:upErr}=await supabase.storage.from('media').upload(path,file,{upsert:false});
   if(upErr){$('shortUploadStatus').textContent='Ошибка: '+upErr.message;return;}
-  const {error:insErr}=await supabase.from('shorts').insert({user_id:currentUser.id,video_path:path,caption:$('shortCaption').value.trim()});
-  if(insErr){$('shortUploadStatus').textContent='Ошибка: '+insErr.message;return;}
+  await supabase.from('shorts').insert({user_id:currentUser.id,video_path:path,caption:$('shortCaption').value.trim()});
   $('shortFileInput').value=''; $('shortCaption').value=''; $('shortFileName').textContent='Видео не выбрано';
   $('shortUploadStatus').textContent='Видео загружено!'; loadShorts();
 };
@@ -570,27 +502,42 @@ async function loadShorts(){
   const {data,error}=await supabase.from('shorts').select('id,user_id,video_path,caption,created_at').order('created_at',{ascending:false}).limit(50);
   if(error){$('shortsList').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
   $('shortsList').innerHTML='';
-  if(!data||data.length===0){$('shortsList').innerHTML='<p class="hint">Пока нет видео</p>';return;}
-  for(const s of data){
-    const div=document.createElement('div'); div.className='short-card';
-    div.innerHTML=`<video class="short-video" controls src="${getPublicUrl(s.video_path)}"></video><div class="short-caption">${s.caption||''}</div><div class="short-meta">${new Date(s.created_at).toLocaleString()}</div><div class="short-actions"></div><div class="short-comments"><div class="comments-list"></div><div class="comment-input"><input placeholder="Комментарий..."><button>Отправить</button></div></div>`;
-    if(isAdmin){const del=document.createElement('button'); del.className='msg-del-btn'; del.textContent='✕'; del.onclick=async()=>{if(!confirm('Удалить это видео?'))return; await supabase.storage.from('media').remove([s.video_path]); await supabase.from('shorts').delete().eq('id',s.id); loadShorts();}; div.appendChild(del);}
-    $('shortsList').appendChild(div);
-    const actions=div.querySelector('.short-actions');
-    const likeBtn=document.createElement('button'); likeBtn.className='like-btn'; actions.appendChild(likeBtn);
+  for(const s of data||[]){
+    const wrap=document.createElement('div'); wrap.className='short-yt';
+    wrap.innerHTML=`
+      <video controls playsinline src="${getPublicUrl(s.video_path)}"></video>
+      <div class="short-yt-overlay">
+        <div class="short-yt-caption">${s.caption||''}</div>
+        <div class="short-yt-actions">
+          <button class="yt-like">❤️</button>
+          <button class="short-comment-btn">💬 Комментарии</button>
+        </div>
+      </div>
+      <div class="short-yt-comments">
+        <div class="comments-list"></div>
+        <div class="comment-input"><input placeholder="Комментарий..."><button>Отправить</button></div>
+      </div>`;
+    $('shortsList').appendChild(wrap);
+
+    const likeBtn=wrap.querySelector('.yt-like');
     const {data:likes}=await supabase.from('short_likes').select('user_id').eq('short_id',s.id);
     const liked=(likes||[]).some(l=>l.user_id===currentUser.id);
     likeBtn.textContent='❤️ '+(likes?likes.length:0); if(liked)likeBtn.classList.add('liked');
     likeBtn.onclick=async()=>{if(liked)await supabase.from('short_likes').delete().eq('short_id',s.id).eq('user_id',currentUser.id); else await supabase.from('short_likes').insert({short_id:s.id,user_id:currentUser.id}); loadShorts();};
-    const listEl=div.querySelector('.comments-list');
-    const {data:comments}=await supabase.from('short_comments').select('id,content,user_id').eq('short_id',s.id).order('created_at',{ascending:true});
-    (comments||[]).forEach(c=>{const cd=document.createElement('div'); cd.className='comment-row'; cd.textContent=(c.user_id===currentUser.id?'Вы: ':'')+c.content; listEl.appendChild(cd);});
-    const cInput=div.querySelector('.comment-input input'); const cBtn=div.querySelector('.comment-input button');
-    cBtn.onclick=async()=>{const txt=cInput.value.trim(); if(!txt)return; await supabase.from('short_comments').insert({short_id:s.id,user_id:currentUser.id,content:txt}); cInput.value=''; loadShorts();};
+
+    const commentsPanel=wrap.querySelector('.short-yt-comments');
+    wrap.querySelector('.short-comment-btn').onclick=()=>{commentsPanel.classList.toggle('open');loadShortComments(s.id,commentsPanel.querySelector('.comments-list'));};
+    const cInput=commentsPanel.querySelector('.comment-input input'); const cBtn=commentsPanel.querySelector('.comment-input button');
+    cBtn.onclick=async()=>{const txt=cInput.value.trim(); if(!txt)return; await supabase.from('short_comments').insert({short_id:s.id,user_id:currentUser.id,content:txt}); cInput.value=''; loadShortComments(s.id,commentsPanel.querySelector('.comments-list'));};
   }
 }
+async function loadShortComments(shortId,listEl){
+  listEl.innerHTML='';
+  const {data}=await supabase.from('short_comments').select('id,content,user_id').eq('short_id',shortId).order('created_at',{ascending:true});
+  (data||[]).forEach(c=>{const d=document.createElement('div'); d.className='comment-row'; d.textContent=c.content; listEl.appendChild(d);});
+}
 
-// CHANNELS
+// Каналы
 $('channelsBtn').onclick=()=>{show(channelsScreen);loadChannels();};
 $('backFromChannels').onclick=()=>show(appScreen);
 $('newChannelBtn').onclick=()=>{channelAvatarUrl=null;$('channelTitleInput').value='';$('channelDescInput').value='';$('createChannelStatus').textContent='';show(createChannelScreen);};
@@ -615,8 +562,7 @@ async function loadChannels(){
   const {data,error}=await supabase.from('channels').select('*').order('created_at',{ascending:false}).limit(100);
   if(error){$('channelsList').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
   $('channelsList').innerHTML='';
-  if(!data||data.length===0){$('channelsList').innerHTML='<p class="hint">Каналов пока нет</p>';return;}
-  for(const c of data){
+  for(const c of data||[]){
     const {count:subs}=await supabase.from('channel_subscribers').select('*',{count:'exact',head:true}).eq('channel_id',c.id);
     const div=document.createElement('div'); div.className='channel-card';
     div.innerHTML=`${c.avatar_url?`<img src="${c.avatar_url}">`:''}<div class="channel-info"><div class="channel-title">${c.title}</div><div class="channel-desc">${c.description||''} • ${subs||0} подписчиков</div></div>`;
@@ -675,7 +621,7 @@ async function loadChannelPosts(){
   }
 }
 
-// ADMIN
+// Админ
 $('adminBtn').onclick=()=>{show(adminScreen);}; $('backFromAdmin').onclick=()=>show(appScreen);
 $('loadUsersAdmin').onclick=async()=>{
   const {data,error}=await supabase.from('profiles').select('id,email,display_name,username,avatar_url,is_admin,is_scam,is_banned').limit(200);
@@ -739,6 +685,7 @@ window.deleteMessage=async(id,path,convId)=>{
   $('loadMsgsAdmin').click(); if(currentConvId===convId) await loadMessages();
 };
 
+// Сообщения
 async function loadMessages(){
   const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',currentConvId).order('created_at',{ascending:true});
   $('messages').innerHTML='';
@@ -789,8 +736,86 @@ $('micBtn').onclick=async()=>{
 };
 function stopRecording(){if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop(); isRecording=false; $('micBtn').classList.remove('recording'); $('micBtn').textContent='🎤';}
 
+// Звонки
+const ICE_SERVERS = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+function showCallScreen(){ $('videoCallScreen').classList.add('active'); }
+function hideCallScreen(){ $('videoCallScreen').classList.remove('active'); }
+async function prepareLocalStream(video){ localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:video}); if(video)$('localVideo').srcObject=localStream; }
+function createPeerConnection(){
+  peerConnection=new RTCPeerConnection(ICE_SERVERS);
+  localStream.getTracks().forEach(t=>peerConnection.addTrack(t,localStream));
+  peerConnection.ontrack=e=>{remoteStream=e.streams[0]; $('remoteVideo').srcObject=remoteStream;};
+  peerConnection.onicecandidate=e=>{if(e.candidate&&callChannel)callChannel.send({type:'broadcast',event:'ice',payload:{candidate:e.candidate}});};
+}
+function setupCallChannel(id){
+  if(callChannel)callChannel.unsubscribe();
+  callChannel=supabase.channel('call:'+id);
+  callChannel.on('broadcast',{event:'offer'},async({payload})=>{
+    if(!peerConnection)return;
+    await peerConnection.setRemoteDescription(new RTCSessionDescription(payload));
+    for(const c of pendingCandidates){try{await peerConnection.addIceCandidate(new RTCIceCandidate(c));}catch(e){}}
+    pendingCandidates=[];
+    const answer=await peerConnection.createAnswer(); await peerConnection.setLocalDescription(answer);
+    callChannel.send({type:'broadcast',event:'answer',payload:answer});
+  });
+  callChannel.on('broadcast',{event:'answer'},async({payload})=>{
+    if(!peerConnection)return;
+    await peerConnection.setRemoteDescription(new RTCSessionDescription(payload));
+    for(const c of pendingCandidates){try{await peerConnection.addIceCandidate(new RTCIceCandidate(c));}catch(e){}}
+    pendingCandidates=[];
+  });
+  callChannel.on('broadcast',{event:'ice'},async({payload})=>{
+    if(!peerConnection)return;
+    if(peerConnection.remoteDescription&&peerConnection.remoteDescription.type){try{await peerConnection.addIceCandidate(new RTCIceCandidate(payload.candidate));}catch(e){}}
+    else pendingCandidates.push(payload.candidate);
+  });
+  callChannel.subscribe();
+}
+async function startCall(video){
+  if(!currentChatMeta||currentChatMeta.isGroup){alert('Звонки доступны только в личном чате');return;}
+  const other=currentChatMeta.otherProfile; if(!other){alert('Собеседник не найден');return;}
+  isCaller=true;
+  try{
+    await prepareLocalStream(video); showCallScreen(); createPeerConnection();
+    const {data:row,error}=await supabase.from('calls').insert({caller_id:currentUser.id,callee_id:other.id,conversation_id:currentConvId,video:video}).select().single();
+    if(error){alert('Ошибка звонка: '+error.message);endCall();return;}
+    callId=row.id; setupCallChannel(callId);
+    const offer=await peerConnection.createOffer(); await peerConnection.setLocalDescription(offer);
+    callChannel.send({type:'broadcast',event:'offer',payload:offer});
+  }catch(err){alert('Ошибка звонка: '+err.message);endCall();}
+}
+function endCall(){
+  try{if(callChannel)callChannel.unsubscribe();}catch(e){}
+  try{if(peerConnection)peerConnection.close();}catch(e){}
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  localStream=null;remoteStream=null;peerConnection=null;callChannel=null;callId=null;pendingCandidates=[];
+  hideCallScreen(); $('incomingCall').classList.remove('active');
+}
+$('voiceCallBtn').onclick=()=>startCall(false);
+$('videoCallBtn').onclick=()=>startCall(true);
+$('endCallBtn').onclick=endCall;
+$('muteBtn').onclick=()=>{if(localStream)localStream.getAudioTracks().forEach(t=>t.enabled=!t.enabled);};
+
+function listenIncomingCalls(){
+  supabase.channel('incoming-calls').on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},payload=>{
+    if(payload.new.callee_id!==currentUser.id)return; if(payload.new.status!=='ringing')return;
+    incomingCallData=payload.new; $('incomingCallFrom').textContent=(payload.new.video?'🎥 Видеозвонок':'📞 Голосовой звонок');
+    $('incomingCall').classList.add('active');
+  }).subscribe();
+}
+$('acceptCallBtn').onclick=async()=>{
+  if(!incomingCallData)return; $('incomingCall').classList.remove('active'); isCaller=false; callId=incomingCallData.id;
+  try{await supabase.from('calls').update({status:'accepted'}).eq('id',callId); await prepareLocalStream(incomingCallData.video); showCallScreen(); createPeerConnection(); setupCallChannel(callId);}
+  catch(err){alert('Ошибка приёма: '+err.message);endCall();}
+};
+$('declineCallBtn').onclick=async()=>{
+  if(!incomingCallData)return; await supabase.from('calls').update({status:'declined'}).eq('id',incomingCallData.id);
+  $('incomingCall').classList.remove('active'); incomingCallData=null;
+};
+
+// Автовход
 const {data:{session}}=await supabase.auth.getSession();
-if(session){currentUser=session.user;show(appScreen);await loadProfile();await checkAdmin();await loadChats();}
+if(session){currentUser=session.user;show(appScreen);await loadProfile();await checkAdmin();await loadChats();listenIncomingCalls();}
 </script>
 </body>
 </html>
