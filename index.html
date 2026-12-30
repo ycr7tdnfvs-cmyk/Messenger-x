@@ -393,6 +393,33 @@ async function checkAdmin(){const {data}=await supabase.rpc('is_admin'); isAdmin
 $('profileBtn').onclick=()=>{renderProfileScreen();show(profileScreen);};
 $('backFromProfile').onclick=()=>show(appScreen);
 
+// ПРОФИЛЬ: аватарка + ник
+$('changeAvatarBtn').onclick=()=>$('avatarInput').click();
+$('avatarInput').onchange=async()=>{
+  const file=$('avatarInput').files[0]; if(!file)return;
+  $('avatarInput').value='';
+  $('profileStatus').textContent='Загрузка аватарки...';
+  const ext=file.name.split('.').pop()||'jpg';
+  const path=`avatars/${currentUser.id}-${Date.now()}.${ext}`;
+  const {error:upErr}=await supabase.storage.from('media').upload(path,file,{upsert:true});
+  if(upErr){$('profileStatus').textContent='Ошибка загрузки: '+upErr.message;return;}
+  const {data}=supabase.storage.from('media').getPublicUrl(path);
+  const avatarUrl=data.publicUrl;
+  const {error:updErr}=await supabase.from('profiles').update({avatar_url:avatarUrl}).eq('id',currentUser.id);
+  if(updErr){$('profileStatus').textContent='Ошибка сохранения: '+updErr.message;return;}
+  await loadProfile();
+  $('profileStatus').textContent='Аватарка обновлена!';
+};
+$('saveProfileBtn').onclick=async()=>{
+  const nick=$('profileNick').value.trim();
+  if(!nick){$('profileStatus').textContent='Введите ник';return;}
+  $('profileStatus').textContent='Сохранение...';
+  const {error}=await supabase.from('profiles').update({display_name:nick,username:nick.toLowerCase()}).eq('id',currentUser.id);
+  if(error){$('profileStatus').textContent='Ошибка: '+error.message;return;}
+  await loadProfile();
+  $('profileStatus').textContent='Профиль сохранён!';
+};
+
 // CHATS
 async function loadChats(){
   $('chatsList').innerHTML='<p class="hint">Загрузка...</p>';
