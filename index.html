@@ -85,6 +85,7 @@
     <div class="title">Messenger X</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
       <button id="profileBtn" class="small">Профиль</button>
+      <button id="allUsersBtn" class="small">Все</button>
       <button id="newChatBtn" class="small">+ Личный</button>
       <button id="newPublicBtn" class="small">+ Публичный</button>
       <button id="publicListBtn" class="small">Публичные</button>
@@ -116,6 +117,18 @@
     <input id="profileNick" placeholder="Ваш ник">
     <button id="saveProfileBtn">Сохранить</button>
     <div id="profileStatus" class="hint"></div>
+  </div>
+</div>
+
+<div id="allUsersScreen" class="screen">
+  <div class="top">
+    <button id="backFromAllUsers" class="small">← Назад</button>
+    <div class="title" style="font-size:16px;text-align:center;flex:1">Все пользователи</div>
+    <div style="width:70px"></div>
+  </div>
+  <div class="content">
+    <input id="allUsersSearch" placeholder="Поиск по нику или email...">
+    <div id="allUsersList"></div>
   </div>
 </div>
 
@@ -248,6 +261,7 @@ const authScreen=$('authScreen'), appScreen=$('appScreen'), searchScreen=$('sear
 const createPublicScreen=$('createPublicScreen'), publicListScreen=$('publicListScreen');
 const chatScreen=$('chatScreen'), adminScreen=$('adminScreen'), profileScreen=$('profileScreen'), editUserScreen=$('editUserScreen');
 const otherProfileScreen=$('otherProfileScreen'), groupSettingsScreen=$('groupSettingsScreen');
+const allUsersScreen=$('allUsersScreen');
 
 let currentUser=null,currentProfile=null,currentConvId=null,currentChannel=null;
 let mediaRecorder=null,recordedChunks=[],isRecording=false;
@@ -463,6 +477,40 @@ $('saveGroupBtn').onclick=async()=>{
   else{av.textContent=title[0].toUpperCase();}
 };
 
+// ==== ВСЕ ПОЛЬЗОВАТЕЛИ ====
+$('allUsersBtn').onclick=()=>{
+  $('allUsersSearch').value='';
+  loadAllUsers('');
+  show(allUsersScreen);
+};
+$('backFromAllUsers').onclick=()=>show(appScreen);
+
+let allUsersTimeout=null;
+$('allUsersSearch').oninput=()=>{
+  clearTimeout(allUsersTimeout);
+  allUsersTimeout=setTimeout(()=>loadAllUsers($('allUsersSearch').value.trim()),300);
+};
+
+async function loadAllUsers(query){
+  $('allUsersList').innerHTML='<p class="hint">Загрузка...</p>';
+  let q = supabase.from('profiles').select('id,email,display_name,username,avatar_url,is_admin').order('display_name',{ascending:true}).limit(200);
+  if(query) q = q.or(`email.ilike.%${query}%,display_name.ilike.%${query}%,username.ilike.%${query}%`);
+  const {data,error}=await q;
+  if(error){$('allUsersList').innerHTML='<p style="color:#f85149">Ошибка: '+error.message+'</p>';return;}
+  $('allUsersList').innerHTML='';
+  const list=(data||[]).filter(u=>u.id!==currentUser.id);
+  if(list.length===0){$('allUsersList').innerHTML='<p class="hint">Пользователи не найдены</p>';return;}
+  list.forEach(u=>{
+    const div=document.createElement('div');div.className='user-row';
+    const name=u.display_name||u.username||'Без ника';
+    const avatarHtml=u.avatar_url?`<img src="${u.avatar_url}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;margin-right:10px">`:'';
+    div.innerHTML=`<div style="display:flex;align-items:center;flex:1">${avatarHtml}<div><div style="font-weight:600">${name} ${badgeHtml(u.is_admin)}</div><div style="color:#8b949e;font-size:13px">${u.email||''}</div></div></div><div style="color:#58a6ff;font-size:20px">→</div>`;
+    div.onclick=()=>createOrOpenDM(u);
+    $('allUsersList').appendChild(div);
+  });
+}
+
+// ==== НОВЫЙ ЛИЧНЫЙ ЧАТ (ПОИСК) ====
 $('newChatBtn').onclick=()=>{
   $('search').value='';$('results').innerHTML='<p class="hint">Введите ник или email, чтобы найти человека</p>';
   show(searchScreen);
@@ -498,6 +546,7 @@ async function createOrOpenDM(other){
   openChat(convId,other.display_name||other.username||'Чат',other.avatar_url,false,other);
 }
 
+// ==== ПУБЛИЧНЫЕ ЧАТЫ ====
 $('newPublicBtn').onclick=()=>{$('pubTitle').value='';$('pubDesc').value='';$('pubStatus').textContent='';show(createPublicScreen);};
 $('backFromCreate').onclick=()=>show(appScreen);
 $('createPublicBtn').onclick=async()=>{
@@ -535,6 +584,7 @@ async function loadPublicChats(query){
 }
 $('publicSearch').oninput=()=>loadPublicChats($('publicSearch').value.trim());
 
+// ==== АДМИН ====
 $('adminBtn').onclick=()=>{show(adminScreen);$('adminUsers').innerHTML='';$('adminChats').innerHTML='';$('adminMsgs').innerHTML='';};
 $('backFromAdmin').onclick=()=>show(appScreen);
 
