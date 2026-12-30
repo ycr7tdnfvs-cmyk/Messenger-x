@@ -120,6 +120,8 @@
   </div>
   <div class="content">
     <input type="file" id="shortFileInput" accept="video/*" class="hidden-input">
+    <button id="pickShortVideoBtn" class="small" style="width:100%;margin-bottom:8px;background:#30363d">📹 Выбрать видео</button>
+    <div id="shortFileName" class="hint" style="margin-top:0;margin-bottom:8px">Видео не выбрано</div>
     <input id="shortCaption" placeholder="Подпись к видео (необязательно)">
     <button id="uploadShortBtn">Загрузить видео</button>
     <div id="shortUploadStatus" class="hint"></div>
@@ -329,10 +331,16 @@ async function checkAdmin(){ const {data}=await supabase.rpc('is_admin'); isAdmi
 $('profileBtn').onclick=()=>{renderProfileScreen();show(profileScreen);}; $('backFromProfile').onclick=()=>show(appScreen);
 
 // ==== SHORTS ====
-$('shortsBtn').onclick=()=>{show(shortsScreen);loadShorts();}; $('backFromShorts').onclick=()=>show(appScreen);
+$('shortsBtn').onclick=()=>{show(shortsScreen);loadShorts();};
+$('backFromShorts').onclick=()=>show(appScreen);
+$('pickShortVideoBtn').onclick=()=>$('shortFileInput').click();
+$('shortFileInput').onchange=()=>{
+  const f=$('shortFileInput').files[0];
+  $('shortFileName').textContent=f?('Выбрано: '+f.name):'Видео не выбрано';
+};
 $('uploadShortBtn').onclick=async()=>{
   const file=$('shortFileInput').files[0];
-  if(!file){$('shortUploadStatus').textContent='Выберите видео';return;}
+  if(!file){$('shortUploadStatus').textContent='Сначала выберите видео';return;}
   $('shortUploadStatus').textContent='Загрузка видео...';
   const ext=file.name.split('.').pop()||'mp4';
   const path=`shorts/${currentUser.id}-${Date.now()}.${ext}`;
@@ -342,6 +350,7 @@ $('uploadShortBtn').onclick=async()=>{
   const {error:insErr}=await supabase.from('shorts').insert({user_id:currentUser.id,video_path:path,caption});
   if(insErr){$('shortUploadStatus').textContent='Ошибка: '+insErr.message;return;}
   $('shortFileInput').value=''; $('shortCaption').value='';
+  $('shortFileName').textContent='Видео не выбрано';
   $('shortUploadStatus').textContent='Видео загружено!';
   loadShorts();
 };
@@ -392,7 +401,7 @@ async function loadShorts(){
   }
 }
 
-// ==== ОСТАЛЬНЫЕ ФУНКЦИИ (чаты, поиск, админ) ====
+// ==== CHATS ====
 async function loadChats(){
   $('chatsList').innerHTML='<p class="hint">Загрузка...</p>';
   const {data:memberships,error}=await supabase.from('conversation_members')
@@ -532,7 +541,6 @@ $('loadUsersAdmin').onclick=async()=>{
     return `<div class="admin-row" style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;align-items:center">${av}<div><b>${u.display_name||u.username||'Без ника'}</b> ${badgeHtml(u.is_admin)}<br><span style="color:#8b949e;font-size:12px">${u.email||''}</span></div></div><button class="small" onclick="editUser('${u.id}','${(u.display_name||u.username||'').replace(/'/g,"\\'")}','${u.avatar_url||''}')">✏️</button></div>`;
   }).join('')||'<p class="hint">Нет пользователей</p>';
 };
-
 window.editUser=(id,nick,avatarUrl)=>{
   editingUserId=id; editingAvatarUrl=avatarUrl||'';
   $('editUserNick').value=nick||'';
@@ -553,7 +561,6 @@ $('saveEditUserBtn').onclick=async()=>{
   const {error}=await supabase.rpc('admin_update_user',{target_id:editingUserId,new_nick:nick,new_avatar:editingAvatarUrl||''});
   if(error){alert(error.message);return;} alert('Профиль обновлён!');
 };
-
 $('loadChatsAdmin').onclick=async()=>{
   const {data}=await supabase.from('conversations').select('id,title,is_group,is_public').limit(200);
   $('adminChats').innerHTML=(data||[]).map(c=>`<div class="admin-row"><b>${c.title||'Без названия'}</b> ${c.is_public?'(публичный)':'(личный)'}</div>`).join('')||'<p class="hint">Нет чатов</p>';
