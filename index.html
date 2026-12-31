@@ -62,10 +62,7 @@
   .chat-header-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .chat-header-name { font-size: 16px; font-weight: 600; color: #fff; }
   .msg-del-btn { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #da3633; color: #fff; font-size: 12px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; }
-
-  /* Shorts YouTube-формат */
-  #shortsList { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-  .short-yt { width: 100%; max-width: 420px; aspect-ratio: 9/16; max-height: 80vh; background: #000; border-radius: 14px; overflow: hidden; position: relative; }
+  .short-yt { width: 100%; max-width: 420px; aspect-ratio: 9/16; max-height: 80vh; background: #000; border-radius: 14px; overflow: hidden; position: relative; margin-bottom: 12px; }
   .short-yt video { width: 100%; height: 100%; object-fit: cover; background: #000; }
   .short-yt-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; background: linear-gradient(transparent, rgba(0,0,0,0.8)); display: flex; flex-direction: column; gap: 6px; }
   .short-yt-caption { font-size: 14px; }
@@ -79,13 +76,11 @@
   .comment-input { display: flex; gap: 6px; margin-top: 8px; }
   .comment-input input { flex: 1; margin: 0; }
   .comment-input button { width: auto; padding: 10px 14px; margin: 0; }
-
   .channel-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 12px; margin-bottom: 12px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
   .channel-card img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; }
   .channel-card .channel-info { flex: 1; }
   .channel-card .channel-title { font-weight: 600; font-size: 16px; }
   .channel-card .channel-desc { color: #8b949e; font-size: 13px; }
-
   .video-call-container { position: fixed; inset: 0; background: #000; z-index: 999; display: none; flex-direction: column; }
   .video-call-container.active { display: flex; }
   .remote-video { flex: 1; width: 100%; object-fit: cover; background: #000; }
@@ -97,6 +92,11 @@
   .incoming-call { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #161b22; border: 1px solid #30363d; border-radius: 14px; padding: 16px; z-index: 1000; display: none; flex-direction: column; gap: 10px; width: 320px; }
   .incoming-call.active { display: flex; }
   .incoming-call-btns { display: flex; gap: 10px; }
+  .unread-badge { background: #da3633; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 10px; margin-left: 6px; }
+  .online-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #3fb950; margin-right: 4px; }
+  .offline-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #6e7681; margin-right: 4px; }
+  .typing-indicator { font-size: 13px; color: #58a6ff; font-style: italic; }
+  .read-mark { font-size: 11px; margin-left: 4px; opacity: 0.8; }
 </style>
 </head>
 <body>
@@ -388,9 +388,8 @@ let mediaRecorder=null,recordedChunks=[],isRecording=false;
 let editingUserId=null, editingAvatarUrl=null, editingUserData=null;
 let currentChatMeta=null, groupAvatarUrl=null, isAdmin=false;
 let currentChannelId=null, channelAvatarUrl=null, postImagePath=null;
-
-// Звонки
-let peerConnection=null, localStream=null, remoteStream=null, callId=null, callChannel=null, incomingCallData=null, isCaller=false, pendingCandidates=[];
+let peerConnection=null, localStream=null, remoteStream=null, callId=null, callChannel=null, incomingCallData=null, pendingCandidates=[];
+let heartbeatTimer=null, typingChannel=null;
 
 function show(s){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));s.classList.add('active');}
 function badgeHtml(a,isScam,isBanned){let h=''; if(a)h+='<span class="admin-badge">👑 Главный админ</span>'; if(isScam)h+='<span class="scam-badge">⚠️ СКАМ</span>'; if(isBanned)h+='<span class="ban-badge">🚫 Забанен</span>'; return h;}
@@ -424,9 +423,9 @@ $('login').onclick=async()=>{
   currentUser=data.user;
   const {data:prof}=await supabase.from('profiles').select('is_banned').eq('id',currentUser.id).single();
   if(prof&&prof.is_banned){$('status').textContent='Ваш аккаунт забанен администратором.';await supabase.auth.signOut();return;}
-  show(appScreen); await loadProfile(); await checkAdmin(); await loadChats(); listenIncomingCalls();
+  show(appScreen); await loadProfile(); await checkAdmin(); await loadChats(); listenIncomingCalls(); startHeartbeat();
 };
-$('logout').onclick=async()=>{if(currentChannel)currentChannel.unsubscribe(); await supabase.auth.signOut(); currentUser=null; show(authScreen);};
+$('logout').onclick=async()=>{if(currentChannel)currentChannel.unsubscribe(); stopHeartbeat(); await supabase.auth.signOut(); currentUser=null; show(authScreen);};
 async function checkAdmin(){const {data}=await supabase.rpc('is_admin'); isAdmin=data===true; $('adminBtn').style.display=isAdmin?'inline-block':'none';}
 $('profileBtn').onclick=()=>{renderProfileScreen();show(profileScreen);};
 $('backFromProfile').onclick=()=>show(appScreen);
@@ -450,6 +449,44 @@ $('saveProfileBtn').onclick=async()=>{
   await loadProfile(); $('profileStatus').textContent='Профиль сохранён!';
 };
 
+// Этап 1
+async function markMessagesRead(convId){
+  if(!currentUser||!convId)return;
+  const {data:msgs}=await supabase.from('messages').select('id').eq('conversation_id',convId).neq('sender_id',currentUser.id);
+  if(!msgs||msgs.length===0)return;
+  const rows=msgs.map(m=>({message_id:m.id,user_id:currentUser.id}));
+  await supabase.from('message_reads').upsert(rows,{onConflict:'message_id,user_id'});
+}
+async function getUnreadCount(convId){
+  const {data:msgs}=await supabase.from('messages').select('id').eq('conversation_id',convId).neq('sender_id',currentUser.id);
+  if(!msgs||msgs.length===0)return 0;
+  const ids=msgs.map(m=>m.id);
+  const {data:reads}=await supabase.from('message_reads').select('message_id').eq('user_id',currentUser.id).in('message_id',ids);
+  const readSet=new Set((reads||[]).map(r=>r.message_id));
+  return ids.filter(id=>!readSet.has(id)).length;
+}
+async function updateLastSeen(){ if(!currentUser)return; await supabase.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',currentUser.id); }
+function startHeartbeat(){ updateLastSeen(); if(heartbeatTimer)clearInterval(heartbeatTimer); heartbeatTimer=setInterval(updateLastSeen,30000); }
+function stopHeartbeat(){ if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null;} }
+function isOnline(lastSeen){ if(!lastSeen)return false; return (Date.now()-new Date(lastSeen).getTime())<70000; }
+function startTyping(convId){
+  if(!typingChannel || typingChannel._convId!==convId){
+    if(typingChannel)typingChannel.unsubscribe();
+    typingChannel=supabase.channel('typing:'+convId);
+    typingChannel._convId=convId;
+    typingChannel.on('broadcast',{event:'typing'},({payload})=>{
+      if(payload.user_id===currentUser.id)return;
+      const el=document.getElementById('chatTyping');
+      if(el){ el.textContent='печатает...'; setTimeout(()=>{ if(el)el.textContent=''; },3000); }
+    }).subscribe();
+  }
+  typingChannel.send({type:'broadcast',event:'typing',payload:{user_id:currentUser.id}});
+}
+function setupTypingInput(){
+  const input=$('msgInput'); if(!input)return;
+  input.addEventListener('input',()=>{ if(currentConvId) startTyping(currentConvId); });
+}
+
 // Чаты
 async function loadChats(){
   $('chatsList').innerHTML='<p class="hint">Загрузка...</p>';
@@ -460,16 +497,20 @@ async function loadChats(){
     const conv=m.conversations; if(!conv)continue;
     let otherName=conv.title||'Чат', otherAvatar=conv.avatar_url||null, otherProfile=null;
     if(!conv.is_group){
-      const {data:others}=await supabase.from('conversation_members').select('user_id, profiles(id, display_name, username, email, avatar_url, is_admin, is_scam, is_banned)').eq('conversation_id',conv.id).neq('user_id',currentUser.id).limit(1);
+      const {data:others}=await supabase.from('conversation_members').select('user_id, profiles(id, display_name, username, email, avatar_url, is_admin, is_scam, is_banned, last_seen)').eq('conversation_id',conv.id).neq('user_id',currentUser.id).limit(1);
       if(others&&others[0]&&others[0].profiles){const p=others[0].profiles; otherName=p.display_name||p.username||p.email; otherAvatar=p.avatar_url||null; otherProfile=p;}
     }
     const {data:lastMsgs}=await supabase.from('messages').select('content, message_type, created_at').eq('conversation_id',conv.id).order('created_at',{ascending:false}).limit(1);
     let preview='Нет сообщений';
     if(lastMsgs&&lastMsgs[0]){const m0=lastMsgs[0]; preview=m0.message_type==='image'?'📷 Фото':m0.message_type==='video'?'🎥 Видео':m0.message_type==='audio'?'🎤 Голос':(m0.content||'');}
+    const unread=await getUnreadCount(conv.id);
+    const online=otherProfile&&isOnline(otherProfile.last_seen);
+    const dot=otherProfile?(online?'<span class="online-dot"></span>':'<span class="offline-dot"></span>'):'';
     const div=document.createElement('div'); div.className='chat-row';
     const avatarHtml=otherAvatar?`<img src="${otherAvatar}">`:(otherName||'?').slice(0,1).toUpperCase();
     const badges=otherProfile?badgeHtml(otherProfile.is_admin,otherProfile.is_scam,otherProfile.is_banned):'';
-    div.innerHTML=`<div class="chat-avatar">${avatarHtml}</div><div class="chat-info"><div class="chat-name">${conv.is_group?'👥 ':''}${otherName||'Чат'} ${badges}</div><div class="chat-preview">${preview}</div></div>`;
+    const unreadHtml=unread>0?`<span class="unread-badge">${unread}</span>`:'';
+    div.innerHTML=`<div class="chat-avatar">${avatarHtml}</div><div class="chat-info"><div class="chat-name">${dot}${conv.is_group?'👥 ':''}${otherName||'Чат'} ${badges}${unreadHtml}</div><div class="chat-preview">${preview}</div></div>`;
     div.onclick=()=>openChat(conv.id,otherName,otherAvatar,conv.is_group,otherProfile);
     $('chatsList').appendChild(div);
   }
@@ -477,12 +518,12 @@ async function loadChats(){
 
 function openChat(convId,title,avatarUrl,isGroup,otherProfile){
   currentConvId=convId; currentChatMeta={isGroup:!!isGroup, otherProfile:otherProfile||null};
-  $('chatTitle').innerHTML=(title||'Чат')+(otherProfile?(' '+badgeHtml(otherProfile.is_admin,otherProfile.is_scam,otherProfile.is_banned)):'');
+  $('chatTitle').innerHTML=`${title||'Чат'} ${otherProfile?badgeHtml(otherProfile.is_admin,otherProfile.is_scam,otherProfile.is_banned):''} <span id="chatTyping" class="typing-indicator"></span>`;
   const av=$('chatHeaderAvatar'); if(avatarUrl)av.innerHTML=`<img src="${avatarUrl}">`; else av.textContent=(title||'?')[0].toUpperCase();
-  show(chatScreen); loadMessages(); subscribeRealtime();
+  show(chatScreen); loadMessages(); subscribeRealtime(); markMessagesRead(convId); setupTypingInput();
 }
 
-// Shorts YouTube-формат
+// Shorts YouTube
 $('shortsBtn').onclick=()=>{show(shortsScreen);loadShorts();};
 $('backFromShorts').onclick=()=>show(appScreen);
 $('pickShortVideoBtn').onclick=()=>$('shortFileInput').click();
@@ -518,13 +559,11 @@ async function loadShorts(){
         <div class="comment-input"><input placeholder="Комментарий..."><button>Отправить</button></div>
       </div>`;
     $('shortsList').appendChild(wrap);
-
     const likeBtn=wrap.querySelector('.yt-like');
     const {data:likes}=await supabase.from('short_likes').select('user_id').eq('short_id',s.id);
     const liked=(likes||[]).some(l=>l.user_id===currentUser.id);
     likeBtn.textContent='❤️ '+(likes?likes.length:0); if(liked)likeBtn.classList.add('liked');
     likeBtn.onclick=async()=>{if(liked)await supabase.from('short_likes').delete().eq('short_id',s.id).eq('user_id',currentUser.id); else await supabase.from('short_likes').insert({short_id:s.id,user_id:currentUser.id}); loadShorts();};
-
     const commentsPanel=wrap.querySelector('.short-yt-comments');
     wrap.querySelector('.short-comment-btn').onclick=()=>{commentsPanel.classList.toggle('open');loadShortComments(s.id,commentsPanel.querySelector('.comments-list'));};
     const cInput=commentsPanel.querySelector('.comment-input input'); const cBtn=commentsPanel.querySelector('.comment-input button');
@@ -690,22 +729,32 @@ async function loadMessages(){
   const {data,error}=await supabase.from('messages').select('*').eq('conversation_id',currentConvId).order('created_at',{ascending:true});
   $('messages').innerHTML='';
   if(error){$('messages').innerHTML='<p style="color:#f85149">'+error.message+'</p>';return;}
-  (data||[]).forEach(m=>renderMessage(m));
+  const ids=(data||[]).map(m=>m.id);
+  const {data:reads}=ids.length?await supabase.from('message_reads').select('message_id').in('message_id',ids):{data:[]};
+  const readSet=new Set((reads||[]).map(r=>r.message_id));
+  (data||[]).forEach(m=>renderMessage(m,readSet));
   $('messages').scrollTop=$('messages').scrollHeight;
 }
-function renderMessage(m){
+function renderMessage(m,readSet){
   const div=document.createElement('div'); div.className='msg '+(m.sender_id===currentUser.id?'me':'other');
   const time=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   let html='';
   if(m.attachment_path){const url=getPublicUrl(m.attachment_path); if(m.message_type==='image')html=`<img src="${url}">`; else if(m.message_type==='video')html=`<video controls src="${url}"></video>`; else if(m.message_type==='audio')html=`<audio controls src="${url}"></audio>`; else html=`<a href="${url}" target="_blank">Файл</a>`;}
   if(m.content)html+=`<div style="margin-top:4px">${m.content}</div>`;
+  if(m.sender_id===currentUser.id){
+    const read=readSet&&readSet.has(m.id);
+    html+=`<span class="read-mark">${read?'✓✓':'✓'}</span>`;
+  }
   div.innerHTML=html+`<span class="msg-time">${time}</span>`;
   if(isAdmin){const b=document.createElement('button');b.className='msg-del-btn';b.textContent='✕';b.onclick=async(e)=>{e.stopPropagation();await window.deleteMessage(m.id,m.attachment_path||'',m.conversation_id);};div.appendChild(b);}
   $('messages').appendChild(div); $('messages').scrollTop=$('messages').scrollHeight;
 }
 function subscribeRealtime(){
   if(currentChannel)currentChannel.unsubscribe();
-  currentChannel=supabase.channel('room:'+currentConvId).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+currentConvId},payload=>{if(payload.new.sender_id!==currentUser.id)renderMessage(payload.new);}).subscribe();
+  currentChannel=supabase.channel('room:'+currentConvId)
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+currentConvId},payload=>{
+      if(payload.new.sender_id!==currentUser.id){ renderMessage(payload.new,new Set()); markMessagesRead(currentConvId); }
+    }).subscribe();
 }
 $('sendBtn').onclick=async()=>{
   const text=$('msgInput').value.trim(); if(!text)return; $('msgInput').value='';
@@ -737,14 +786,14 @@ $('micBtn').onclick=async()=>{
 function stopRecording(){if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop(); isRecording=false; $('micBtn').classList.remove('recording'); $('micBtn').textContent='🎤';}
 
 // Звонки
-const ICE_SERVERS = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-function showCallScreen(){ $('videoCallScreen').classList.add('active'); }
-function hideCallScreen(){ $('videoCallScreen').classList.remove('active'); }
-async function prepareLocalStream(video){ localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:video}); if(video)$('localVideo').srcObject=localStream; }
+const ICE_SERVERS={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+function showCallScreen(){$('videoCallScreen').classList.add('active');}
+function hideCallScreen(){$('videoCallScreen').classList.remove('active');}
+async function prepareLocalStream(video){localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:video}); if(video)$('localVideo').srcObject=localStream;}
 function createPeerConnection(){
   peerConnection=new RTCPeerConnection(ICE_SERVERS);
   localStream.getTracks().forEach(t=>peerConnection.addTrack(t,localStream));
-  peerConnection.ontrack=e=>{remoteStream=e.streams[0]; $('remoteVideo').srcObject=remoteStream;};
+  peerConnection.ontrack=e=>{remoteStream=e.streams[0];$('remoteVideo').srcObject=remoteStream;};
   peerConnection.onicecandidate=e=>{if(e.candidate&&callChannel)callChannel.send({type:'broadcast',event:'ice',payload:{candidate:e.candidate}});};
 }
 function setupCallChannel(id){
@@ -774,7 +823,6 @@ function setupCallChannel(id){
 async function startCall(video){
   if(!currentChatMeta||currentChatMeta.isGroup){alert('Звонки доступны только в личном чате');return;}
   const other=currentChatMeta.otherProfile; if(!other){alert('Собеседник не найден');return;}
-  isCaller=true;
   try{
     await prepareLocalStream(video); showCallScreen(); createPeerConnection();
     const {data:row,error}=await supabase.from('calls').insert({caller_id:currentUser.id,callee_id:other.id,conversation_id:currentConvId,video:video}).select().single();
@@ -804,7 +852,7 @@ function listenIncomingCalls(){
   }).subscribe();
 }
 $('acceptCallBtn').onclick=async()=>{
-  if(!incomingCallData)return; $('incomingCall').classList.remove('active'); isCaller=false; callId=incomingCallData.id;
+  if(!incomingCallData)return; $('incomingCall').classList.remove('active'); callId=incomingCallData.id;
   try{await supabase.from('calls').update({status:'accepted'}).eq('id',callId); await prepareLocalStream(incomingCallData.video); showCallScreen(); createPeerConnection(); setupCallChannel(callId);}
   catch(err){alert('Ошибка приёма: '+err.message);endCall();}
 };
@@ -813,9 +861,8 @@ $('declineCallBtn').onclick=async()=>{
   $('incomingCall').classList.remove('active'); incomingCallData=null;
 };
 
-// Автовход
 const {data:{session}}=await supabase.auth.getSession();
-if(session){currentUser=session.user;show(appScreen);await loadProfile();await checkAdmin();await loadChats();listenIncomingCalls();}
+if(session){currentUser=session.user;show(appScreen);await loadProfile();await checkAdmin();await loadChats();listenIncomingCalls();startHeartbeat();}
 </script>
 </body>
 </html>
